@@ -424,8 +424,8 @@ def td1_report(model) -> dict:
     """T-D1: lambda_t = softplus(raw_lambda[t]) + 1e-4, mu_t = softplus(raw_mu[t]) + 1e-4, 1/mu_t cho từng stage."""
     rows = []
     for t in range(model.n_iterations):
-        lam = float(torch.nn.functional.softplus(model.raw_lambda[t]) + 1e-4)
-        mu = float(torch.nn.functional.softplus(model.raw_mu[t]) + 1e-4)
+        lam = (torch.nn.functional.softplus(model.raw_lambda[t]) + 1e-4).detach().item()
+        mu = (torch.nn.functional.softplus(model.raw_mu[t]) + 1e-4).detach().item()
         rows.append({"stage": t, "lambda": lam, "mu": mu, "inv_mu": 1.0 / mu})
     return {"stages": rows}
 

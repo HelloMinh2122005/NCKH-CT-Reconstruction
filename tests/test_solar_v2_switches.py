@@ -105,13 +105,32 @@ class TestUntie(unittest.TestCase):
 
     def test_ut1_default_is_v1_state_dict_and_init(self):
         """U-T1: mặc định (tied) có đúng khóa state_dict và trọng số khởi tạo của v1 (golden)."""
-        g = load_golden()["none"]["state_dict"]
+        # [2026-11-30 V2-01b] Kiểm tra tập khóa, tham số xác định (<=1e-6/1e-7), nạp strict trên mọi bản PyTorch; bitwise khi trùng torch.__version__
+        gold = load_golden()
+        g = gold["none"]["state_dict"]
         model = build_solar(seed=42)
         sd = model.state_dict()
         self.assertEqual(set(sd.keys()), set(g.keys()))
         self.assertFalse(any(k.startswith("image_regularizers") for k in sd))
-        for k in sd:
-            self.assertTrue(torch.equal(sd[k], j2t(g[k])), f"Lệch trọng số khởi tạo v1 tại {k}")
+
+        # Các tham số khởi tạo xác định (A_log_*, D_*, raw_*) phải khớp tới 1e-6/1e-7 trên mọi phiên bản PyTorch
+        det_keys = [
+            k for k in sd
+            if k.endswith((".A_log_fwd", ".A_log_bwd", ".D_fwd", ".D_bwd")) or k.startswith("raw_")
+        ]
+        self.assertGreaterEqual(len(det_keys), 12)
+        for k in det_keys:
+            torch.testing.assert_close(sd[k], j2t(g[k]), rtol=1e-6, atol=1e-7, msg=lambda m, k=k: f"{k}: {m}")
+
+        # Nạp strict=True state_dict golden vào mô hình mặc định v2 phải thành công không thiếu/thừa khóa
+        res = model.load_state_dict({k: j2t(v) for k, v in g.items()}, strict=True)
+        self.assertEqual(res.missing_keys, [])
+        self.assertEqual(res.unexpected_keys, [])
+
+        # Trên cùng phiên bản PyTorch tạo golden, toàn bộ trọng số (kể cả RNG seed 42) khớp từng bit
+        if torch.__version__ == gold.get("torch"):
+            for k in sd:
+                self.assertTrue(torch.equal(sd[k], j2t(g[k])), f"Lệch trọng số khởi tạo v1 tại {k}")
 
     def test_ut2_untied_structure_and_param_count(self):
         """U-T2: untied K=2: có 2 khối, không còn khóa 'image_regularizer.', số tham số = tied + (K-1)*khối."""
@@ -279,15 +298,18 @@ class TestV1DefaultEquivalence(unittest.TestCase):
 
     def test_default_outputs_equal_v1_golden_all_ablations(self):
         """Cùng seed 42 + cùng trọng số: forward / loss huấn luyện / số val+test giống golden v1 (mọi ablate)."""
+        # [2026-11-30 V2-01b] Nạp state_dict và inputs từ golden để so sánh toán học độc lập RNG chéo phiên bản PyTorch
         gold = load_golden()
-        phantom, fbp_u, sino = tiny_inputs()
+        inp = gold["inputs"]
+        phantom, fbp_u, sino = j2t(inp["phantom"]), j2t(inp["fbp_u"]), j2t(inp["sino"])
         for ab in ["none", "a", "b", "c", "d"]:
             g = gold[ab]
             model = build_solar(seed=42, ablate=ab)
+            model.load_state_dict({k: j2t(v) for k, v in g["state_dict"].items()}, strict=True)
             model.eval()
             with torch.no_grad():
                 x, y = model(fbp_u, sino)
-            torch.testing.assert_close(x, j2t(g["x_recon"]), rtol=1e-6, atol=1e-7, msg=lambda m: f"{ab}: {m}")
+            torch.testing.assert_close(x, j2t(g["x_recon"]), rtol=1e-6, atol=1e-7, msg=lambda m, ab=ab: f"{ab}: {m}")
             torch.testing.assert_close(y, j2t(g["y_hat"]), rtol=1e-6, atol=1e-7)
 
             model.train()
@@ -302,13 +324,13 @@ class TestV1DefaultEquivalence(unittest.TestCase):
             with torch.no_grad():
                 model.validation_step((phantom, fbp_u, sino), 0)
             for k, v in g["val_logs"].items():
-                torch.testing.assert_close(logs[k], j2t(v), rtol=1e-6, atol=1e-7, msg=lambda m: f"{ab} {k}: {m}")
+                torch.testing.assert_close(logs[k], j2t(v), rtol=1e-6, atol=1e-7, msg=lambda m, ab=ab, k=k: f"{ab} {k}: {m}")
 
             logs = capture_logs(model)
             with torch.no_grad():
                 model.test_step((phantom, fbp_u, sino), 0)
             for k, v in g["test_logs"].items():
-                torch.testing.assert_close(logs[k], j2t(v), rtol=1e-6, atol=1e-7, msg=lambda m: f"{ab} {k}: {m}")
+                torch.testing.assert_close(logs[k], j2t(v), rtol=1e-6, atol=1e-7, msg=lambda m, ab=ab, k=k: f"{ab} {k}: {m}")
 
     def test_v2_hparams_saved(self):
         """save_hyperparameters lưu các cờ v2 để load_from_checkpoint dựng đúng cấu trúc."""
@@ -472,11 +494,16 @@ class TestSinoTarget(unittest.TestCase):
 
     def test_s1_defaults_equal_v1_loss(self):
         """S1: mặc định cho loss training_step trùng golden v1; loss_sino = MSE(ŷ, y)."""
-        g = load_golden()["none"]
+        # [2026-11-30 V2-01b] Nạp trọng số và đầu vào golden để không phụ thuộc RNG giữa các bản PyTorch
+        gold = load_golden()
+        g = gold["none"]
+        inp = gold["inputs"]
+        phantom, fbp_u, sino = j2t(inp["phantom"]), j2t(inp["fbp_u"]), j2t(inp["sino"])
         model = build_solar(seed=42)
+        model.load_state_dict({k: j2t(v) for k, v in g["state_dict"].items()}, strict=True)
         model.train()
         logs = capture_logs(model)
-        model.training_step(tiny_inputs(), 0)
+        model.training_step((phantom, fbp_u, sino), 0)
         torch.testing.assert_close(logs["loss_sino"], j2t(g["train_logs"]["loss_sino"]), rtol=1e-6, atol=1e-10)
 
     def _calls(self, mode, **kw):
@@ -592,13 +619,17 @@ class TestHygiene(unittest.TestCase):
     """Kiểm thử căn chỉnh metric validation, bộ chặn độ cong CG và tắt weight decay cho vô hướng."""
 
     def test_hg1_unit_reproduces_v1_validation_numbers(self):
-        g = load_golden()["none"]["val_logs"]
+        gold = load_golden()
+        g = gold["none"]
+        inp = gold["inputs"]
+        phantom, fbp_u, sino = j2t(inp["phantom"]), j2t(inp["fbp_u"]), j2t(inp["sino"])
         model = build_solar(seed=42, val_metric_range="unit")
+        model.load_state_dict({k: j2t(v) for k, v in g["state_dict"].items()}, strict=True)
         model.eval()
         logs = capture_logs(model)
         with torch.no_grad():
-            model.validation_step(tiny_inputs(), 0)
-        for k, v in g.items():
+            model.validation_step((phantom, fbp_u, sino), 0)
+        for k, v in g["val_logs"].items():
             torch.testing.assert_close(logs[k], j2t(v), rtol=1e-6, atol=1e-7)
 
     def test_hg2_gt_minmax_slice_metrics_equal_eval_utils(self):

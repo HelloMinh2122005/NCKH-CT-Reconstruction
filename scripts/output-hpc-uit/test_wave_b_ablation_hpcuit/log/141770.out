@@ -1,0 +1,190 @@
+=== HPC-UIT BATCHED TEST: WAVE B ABLATION EVALUATION ===
+[INFO] Start at: Wed Nov 25 01:01:08 AM +07 2026
+[INFO] Hostname: h200node02
+[INFO] SLURM_JOB_ID: 141770
+[INFO] Git commit: 071c81892e2eebaaef7bc8f8ffc9ab0d66fcea87
+Wed Nov 25 01:01:08 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.126.20             Driver Version: 580.126.20     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA H200                    On  |   00000000:9D:00.0 Off |                   On |
+| N/A   50C    P0            442W /  700W |   36313MiB / 143771MiB |     N/A      Default |
+|                                         |                        |              Enabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| MIG devices:                                                                            |
++------------------+----------------------------------+-----------+-----------------------+
+| GPU  GI  CI  MIG |              Shared Memory-Usage |        Vol|        Shared         |
+|      ID  ID  Dev |                Shared BAR1-Usage | SM     Unc| CE ENC  DEC  OFA  JPG |
+|                  |                                  |        ECC|                       |
+|==================+==================================+===========+=======================|
+|  0    3   0   0  |              29MiB / 33280MiB    | 32      0 |  2   0    2    0    2 |
+|                  |               0MiB / 29619MiB    |           |                       |
++------------------+----------------------------------+-----------+-----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+[INFO] Khởi động đánh giá hàng loạt 4 biến thể ablation Wave B trên LA-90°...
+[INFO] Cấu hình: LA-90°, danh sách biến thể: a b c d
+[INFO] Danh sách test patients: L058 L064 L094 L107
+[INFO] Tệp CSV kết quả per-slice: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/wave_b_ablation_90_per_slice_results.csv
+================================================================================
+🎯 ĐÁNH GIÁ BIẾN THỂ WAVE B: SOLAR_DualMamba_abl-a LA-90° (64 views)
+================================================================================
+[INFO] Git rev-parse HEAD: 071c81892e2eebaaef7bc8f8ffc9ab0d66fcea87
+[INFO] Slurm Job ID: 141770
+[INFO] Đã chọn checkpoint tốt nhất: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_90_abl-a/solar_dualmamba_la-epoch=28-val_psnr=31.7462-val_ssim=0.8965.ckpt (val_psnr = 31.7462 dB)
+================================================================================
+🔍 ĐÁNH GIÁ MÔ HÌNH ĐỘT PHÁ MIỀN KÉP: SOLAR_DualMamba (Sinogram Bi-Mamba + Newton-CG Swin)
+- Tệp checkpoint: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_90_abl-a/solar_dualmamba_la-epoch=28-val_psnr=31.7462-val_ssim=0.8965.ckpt
+- Tập dữ liệu: AAPM | Dải góc: 90.0° (Views: 64)
+- Bệnh nhân kiểm thử: ['L058', 'L064', 'L094', 'L107']
+- File CSV xuất kết quả per-slice: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/wave_b_ablation_90_per_slice_results.csv
+================================================================================
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+🔍 Bắt đầu đánh giá SOLAR_DualMamba_abl-a (Góc 90.0°) trên 757 lát cắt...
+✅ Đã ghi nhận 757 dòng kết quả lát cắt vào: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/wave_b_ablation_90_per_slice_results.csv
+
+================================================================================
+📊 BẢNG TỔNG KẾT ĐÁNH GIÁ ĐỊNH LƯỢNG: SOLAR_DualMamba_abl-a (90.0°)
+   (Slurm Job ID: 141770 | Tổng số lát cắt: 757)
+================================================================================
+Patient ID   | Slices   | PSNR (dB)    | SSIM       | RMSE      
+--------------------------------------------------------------------------------
+L058         | 210      | 28.0264      | 0.8667     | 0.039814  
+L064         | 209      | 29.7812      | 0.8750     | 0.032011  
+L094         | 136      | 32.6700      | 0.8476     | 0.023178  
+L107         | 202      | 30.2302      | 0.8851     | 0.030509  
+--------------------------------------------------------------------------------
+OVERALL (Headline Mean ± Std qua 4 bệnh nhân):
+  • PSNR: 30.18 ± 1.66 dB
+  • SSIM: 0.8686 ± 0.0138
+  • RMSE: 0.031378 ± 0.005907
+================================================================================
+
+================================================================================
+🎯 ĐÁNH GIÁ BIẾN THỂ WAVE B: SOLAR_DualMamba_abl-b LA-90° (64 views)
+================================================================================
+[INFO] Git rev-parse HEAD: 071c81892e2eebaaef7bc8f8ffc9ab0d66fcea87
+[INFO] Slurm Job ID: 141770
+[INFO] Đã chọn checkpoint tốt nhất: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_90_abl-b/solar_dualmamba_la-epoch=25-val_psnr=30.2868-val_ssim=0.8775.ckpt (val_psnr = 30.2868 dB)
+================================================================================
+🔍 ĐÁNH GIÁ MÔ HÌNH ĐỘT PHÁ MIỀN KÉP: SOLAR_DualMamba (Sinogram Bi-Mamba + Newton-CG Swin)
+- Tệp checkpoint: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_90_abl-b/solar_dualmamba_la-epoch=25-val_psnr=30.2868-val_ssim=0.8775.ckpt
+- Tập dữ liệu: AAPM | Dải góc: 90.0° (Views: 64)
+- Bệnh nhân kiểm thử: ['L058', 'L064', 'L094', 'L107']
+- File CSV xuất kết quả per-slice: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/wave_b_ablation_90_per_slice_results.csv
+================================================================================
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+🔍 Bắt đầu đánh giá SOLAR_DualMamba_abl-b (Góc 90.0°) trên 757 lát cắt...
+✅ Đã ghi nhận 757 dòng kết quả lát cắt vào: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/wave_b_ablation_90_per_slice_results.csv
+
+================================================================================
+📊 BẢNG TỔNG KẾT ĐÁNH GIÁ ĐỊNH LƯỢNG: SOLAR_DualMamba_abl-b (90.0°)
+   (Slurm Job ID: 141770 | Tổng số lát cắt: 757)
+================================================================================
+Patient ID   | Slices   | PSNR (dB)    | SSIM       | RMSE      
+--------------------------------------------------------------------------------
+L058         | 210      | 26.0598      | 0.8382     | 0.050242  
+L064         | 209      | 28.2938      | 0.8537     | 0.037826  
+L094         | 136      | 31.0784      | 0.8223     | 0.027892  
+L107         | 202      | 28.6213      | 0.8602     | 0.036518  
+--------------------------------------------------------------------------------
+OVERALL (Headline Mean ± Std qua 4 bệnh nhân):
+  • PSNR: 28.51 ± 1.78 dB
+  • SSIM: 0.8436 ± 0.0147
+  • RMSE: 0.038119 ± 0.007972
+================================================================================
+
+================================================================================
+🎯 ĐÁNH GIÁ BIẾN THỂ WAVE B: SOLAR_DualMamba_abl-c LA-90° (64 views)
+================================================================================
+[INFO] Git rev-parse HEAD: 071c81892e2eebaaef7bc8f8ffc9ab0d66fcea87
+[INFO] Slurm Job ID: 141770
+[INFO] Đã chọn checkpoint tốt nhất: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_90_abl-c/solar_dualmamba_la-epoch=25-val_psnr=31.5671-val_ssim=0.8900.ckpt (val_psnr = 31.5671 dB)
+================================================================================
+🔍 ĐÁNH GIÁ MÔ HÌNH ĐỘT PHÁ MIỀN KÉP: SOLAR_DualMamba (Sinogram Bi-Mamba + Newton-CG Swin)
+- Tệp checkpoint: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_90_abl-c/solar_dualmamba_la-epoch=25-val_psnr=31.5671-val_ssim=0.8900.ckpt
+- Tập dữ liệu: AAPM | Dải góc: 90.0° (Views: 64)
+- Bệnh nhân kiểm thử: ['L058', 'L064', 'L094', 'L107']
+- File CSV xuất kết quả per-slice: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/wave_b_ablation_90_per_slice_results.csv
+================================================================================
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+🔍 Bắt đầu đánh giá SOLAR_DualMamba_abl-c (Góc 90.0°) trên 757 lát cắt...
+✅ Đã ghi nhận 757 dòng kết quả lát cắt vào: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/wave_b_ablation_90_per_slice_results.csv
+
+================================================================================
+📊 BẢNG TỔNG KẾT ĐÁNH GIÁ ĐỊNH LƯỢNG: SOLAR_DualMamba_abl-c (90.0°)
+   (Slurm Job ID: 141770 | Tổng số lát cắt: 757)
+================================================================================
+Patient ID   | Slices   | PSNR (dB)    | SSIM       | RMSE      
+--------------------------------------------------------------------------------
+L058         | 210      | 27.6868      | 0.8610     | 0.041564  
+L064         | 209      | 29.4896      | 0.8682     | 0.033311  
+L094         | 136      | 32.3119      | 0.8406     | 0.024289  
+L107         | 202      | 29.9706      | 0.8797     | 0.031535  
+--------------------------------------------------------------------------------
+OVERALL (Headline Mean ± Std qua 4 bệnh nhân):
+  • PSNR: 29.86 ± 1.65 dB
+  • SSIM: 0.8623 ± 0.0142
+  • RMSE: 0.032675 ± 0.006145
+================================================================================
+
+================================================================================
+🎯 ĐÁNH GIÁ BIẾN THỂ WAVE B: SOLAR_DualMamba_abl-d LA-90° (64 views)
+================================================================================
+[INFO] Git rev-parse HEAD: 071c81892e2eebaaef7bc8f8ffc9ab0d66fcea87
+[INFO] Slurm Job ID: 141770
+[INFO] Đã chọn checkpoint tốt nhất: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_90_abl-d/solar_dualmamba_la-epoch=28-val_psnr=31.7615-val_ssim=0.8971.ckpt (val_psnr = 31.7615 dB)
+================================================================================
+🔍 ĐÁNH GIÁ MÔ HÌNH ĐỘT PHÁ MIỀN KÉP: SOLAR_DualMamba (Sinogram Bi-Mamba + Newton-CG Swin)
+- Tệp checkpoint: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_90_abl-d/solar_dualmamba_la-epoch=28-val_psnr=31.7615-val_ssim=0.8971.ckpt
+- Tập dữ liệu: AAPM | Dải góc: 90.0° (Views: 64)
+- Bệnh nhân kiểm thử: ['L058', 'L064', 'L094', 'L107']
+- File CSV xuất kết quả per-slice: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/wave_b_ablation_90_per_slice_results.csv
+================================================================================
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+🔍 Bắt đầu đánh giá SOLAR_DualMamba_abl-d (Góc 90.0°) trên 757 lát cắt...
+✅ Đã ghi nhận 757 dòng kết quả lát cắt vào: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/wave_b_ablation_90_per_slice_results.csv
+
+================================================================================
+📊 BẢNG TỔNG KẾT ĐÁNH GIÁ ĐỊNH LƯỢNG: SOLAR_DualMamba_abl-d (90.0°)
+   (Slurm Job ID: 141770 | Tổng số lát cắt: 757)
+================================================================================
+Patient ID   | Slices   | PSNR (dB)    | SSIM       | RMSE      
+--------------------------------------------------------------------------------
+L058         | 210      | 28.0760      | 0.8642     | 0.039547  
+L064         | 209      | 29.8344      | 0.8757     | 0.031797  
+L094         | 136      | 32.3646      | 0.8429     | 0.024029  
+L107         | 202      | 30.2485      | 0.8843     | 0.030373  
+--------------------------------------------------------------------------------
+OVERALL (Headline Mean ± Std qua 4 bệnh nhân):
+  • PSNR: 30.13 ± 1.53 dB
+  • SSIM: 0.8668 ± 0.0155
+  • RMSE: 0.031437 ± 0.005521
+================================================================================
+
+[INFO] Batched test Wave B ablation hoàn tất thành công lúc Wed Nov 25 01:10:01 AM +07 2026
+[INFO] cleanup rc=0 at Wed Nov 25 01:10:01 AM +07 2026

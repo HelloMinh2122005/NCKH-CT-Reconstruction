@@ -1,0 +1,337 @@
+=== HPC-UIT BATCHED TEST BENCHMARK ===
+[INFO] Start at: Wed Nov 25 12:49:51 AM +07 2026
+[INFO] Hostname: h200node01
+[INFO] SLURM_JOB_ID: 136448
+[INFO] Git commit: 071c81892e2eebaaef7bc8f8ffc9ab0d66fcea87
+Wed Nov 25 00:49:51 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.126.20             Driver Version: 580.126.20     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA H200                    On  |   00000000:43:00.0 Off |                   On |
+| N/A   43C    P0            235W /  700W |    7037MiB / 143771MiB |     N/A      Default |
+|                                         |                        |              Enabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| MIG devices:                                                                            |
++------------------+----------------------------------+-----------+-----------------------+
+| GPU  GI  CI  MIG |              Shared Memory-Usage |        Vol|        Shared         |
+|      ID  ID  Dev |                Shared BAR1-Usage | SM     Unc| CE ENC  DEC  OFA  JPG |
+|                  |                                  |        ECC|                       |
+|==================+==================================+===========+=======================|
+|  0    4   0   0  |              29MiB / 33280MiB    | 32      0 |  2   0    2    0    2 |
+|                  |               0MiB / 29619MiB    |           |                       |
++------------------+----------------------------------+-----------+-----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+[INFO] Khởi động đánh giá benchmark hàng loạt trên các checkpoint Wave A sẵn có...
+[INFO] Danh sách test patients: L058 L064 L094 L107
+[INFO] Tệp CSV kết quả benchmark: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+================================================================================
+🎯 ĐÁNH GIÁ: LEARN LA-90° (64 views)
+================================================================================
+[INFO] Git rev-parse HEAD: 071c81892e2eebaaef7bc8f8ffc9ab0d66fcea87
+[INFO] Slurm Job ID: 136448
+[INFO] Đã chọn checkpoint tốt nhất: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/LEARN_90/LEARN_AAPM_LA_90deg_view64/epoch=08-val_psnr=30.8147.ckpt (val_psnr = 30.8147 dB)
+================================================================================
+🔍 ĐÁNH GIÁ MÔ HÌNH BASELINE: LEARN (Original 3-Layer CNN)
+- Tệp checkpoint: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/LEARN_90/LEARN_AAPM_LA_90deg_view64/epoch=08-val_psnr=30.8147.ckpt
+- Tập dữ liệu: AAPM | Dải góc: 90.0° (Views: 64)
+- Bệnh nhân kiểm thử: ['L058', 'L064', 'L094', 'L107']
+- File CSV xuất kết quả per-slice: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+================================================================================
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+🔍 Bắt đầu đánh giá LEARN (Góc 90.0°) trên 757 lát cắt...
+✅ Đã ghi nhận 757 dòng kết quả lát cắt vào: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+
+================================================================================
+📊 BẢNG TỔNG KẾT ĐÁNH GIÁ ĐỊNH LƯỢNG: LEARN (90.0°)
+   (Slurm Job ID: 136448 | Tổng số lát cắt: 757)
+================================================================================
+Patient ID   | Slices   | PSNR (dB)    | SSIM       | RMSE      
+--------------------------------------------------------------------------------
+L058         | 210      | 26.8208      | 0.8586     | 0.045978  
+L064         | 209      | 28.7483      | 0.8705     | 0.036051  
+L094         | 136      | 30.6065      | 0.8578     | 0.029062  
+L107         | 202      | 29.4577      | 0.8807     | 0.033202  
+--------------------------------------------------------------------------------
+OVERALL (Headline Mean ± Std qua 4 bệnh nhân):
+  • PSNR: 28.91 ± 1.38 dB
+  • SSIM: 0.8669 ± 0.0094
+  • RMSE: 0.036073 ± 0.006235
+================================================================================
+
+================================================================================
+🎯 ĐÁNH GIÁ: LEARN LA-120° (64 views)
+================================================================================
+[INFO] Git rev-parse HEAD: 071c81892e2eebaaef7bc8f8ffc9ab0d66fcea87
+[INFO] Slurm Job ID: 136448
+[INFO] Đã chọn checkpoint tốt nhất: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/LEARN_120/LEARN_AAPM_LA_120deg_view64/epoch=27-val_psnr=35.9203.ckpt (val_psnr = 35.9203 dB)
+================================================================================
+🔍 ĐÁNH GIÁ MÔ HÌNH BASELINE: LEARN (Original 3-Layer CNN)
+- Tệp checkpoint: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/LEARN_120/LEARN_AAPM_LA_120deg_view64/epoch=27-val_psnr=35.9203.ckpt
+- Tập dữ liệu: AAPM | Dải góc: 120.0° (Views: 64)
+- Bệnh nhân kiểm thử: ['L058', 'L064', 'L094', 'L107']
+- File CSV xuất kết quả per-slice: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+================================================================================
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+🔍 Bắt đầu đánh giá LEARN (Góc 120.0°) trên 757 lát cắt...
+✅ Đã ghi nhận 757 dòng kết quả lát cắt vào: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+
+================================================================================
+📊 BẢNG TỔNG KẾT ĐÁNH GIÁ ĐỊNH LƯỢNG: LEARN (120.0°)
+   (Slurm Job ID: 136448 | Tổng số lát cắt: 757)
+================================================================================
+Patient ID   | Slices   | PSNR (dB)    | SSIM       | RMSE      
+--------------------------------------------------------------------------------
+L058         | 210      | 32.5960      | 0.9346     | 0.023213  
+L064         | 209      | 34.5411      | 0.9435     | 0.018193  
+L094         | 136      | 37.2562      | 0.9228     | 0.013972  
+L107         | 202      | 35.1286      | 0.9446     | 0.016973  
+--------------------------------------------------------------------------------
+OVERALL (Headline Mean ± Std qua 4 bệnh nhân):
+  • PSNR: 34.88 ± 1.66 dB
+  • SSIM: 0.9364 ± 0.0087
+  • RMSE: 0.018088 ± 0.003334
+================================================================================
+
+================================================================================
+🎯 ĐÁNH GIÁ: RegFormer LA-90° (64 views)
+================================================================================
+[INFO] Git rev-parse HEAD: 071c81892e2eebaaef7bc8f8ffc9ab0d66fcea87
+[INFO] Slurm Job ID: 136448
+[INFO] Đã chọn checkpoint tốt nhất: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/RegFormer_90/RegFormer_AAPM_LA_90deg_view64/epoch=25-val_psnr=32.0065.ckpt (val_psnr = 32.0065 dB)
+================================================================================
+🔍 ĐÁNH GIÁ MÔ HÌNH BASELINE: RegFormer (Local-Nonlocal Regularization)
+- Tệp checkpoint: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/RegFormer_90/RegFormer_AAPM_LA_90deg_view64/epoch=25-val_psnr=32.0065.ckpt
+- Tập dữ liệu: AAPM | Dải góc: 90.0° (Views: 64)
+- Bệnh nhân kiểm thử: ['L058', 'L064', 'L094', 'L107']
+- File CSV xuất kết quả per-slice: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+================================================================================
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+🔍 Bắt đầu đánh giá RegFormer (Góc 90.0°) trên 757 lát cắt...
+✅ Đã ghi nhận 757 dòng kết quả lát cắt vào: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+
+================================================================================
+📊 BẢNG TỔNG KẾT ĐÁNH GIÁ ĐỊNH LƯỢNG: RegFormer (90.0°)
+   (Slurm Job ID: 136448 | Tổng số lát cắt: 757)
+================================================================================
+Patient ID   | Slices   | PSNR (dB)    | SSIM       | RMSE      
+--------------------------------------------------------------------------------
+L058         | 210      | 28.4086      | 0.8868     | 0.037911  
+L064         | 209      | 30.5033      | 0.8990     | 0.029091  
+L094         | 136      | 32.7203      | 0.8575     | 0.023592  
+L107         | 202      | 30.9580      | 0.9035     | 0.027448  
+--------------------------------------------------------------------------------
+OVERALL (Headline Mean ± Std qua 4 bệnh nhân):
+  • PSNR: 30.65 ± 1.54 dB
+  • SSIM: 0.8867 ± 0.0179
+  • RMSE: 0.029510 ± 0.005245
+================================================================================
+
+================================================================================
+🎯 ĐÁNH GIÁ: RegFormer LA-120° (64 views)
+================================================================================
+[INFO] Git rev-parse HEAD: 071c81892e2eebaaef7bc8f8ffc9ab0d66fcea87
+[INFO] Slurm Job ID: 136448
+[INFO] Đã chọn checkpoint tốt nhất: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/RegFormer_120/RegFormer_AAPM_LA_120deg_view64/epoch=25-val_psnr=35.6023.ckpt (val_psnr = 35.6023 dB)
+================================================================================
+🔍 ĐÁNH GIÁ MÔ HÌNH BASELINE: RegFormer (Local-Nonlocal Regularization)
+- Tệp checkpoint: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/RegFormer_120/RegFormer_AAPM_LA_120deg_view64/epoch=25-val_psnr=35.6023.ckpt
+- Tập dữ liệu: AAPM | Dải góc: 120.0° (Views: 64)
+- Bệnh nhân kiểm thử: ['L058', 'L064', 'L094', 'L107']
+- File CSV xuất kết quả per-slice: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+================================================================================
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+🔍 Bắt đầu đánh giá RegFormer (Góc 120.0°) trên 757 lát cắt...
+✅ Đã ghi nhận 757 dòng kết quả lát cắt vào: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+
+================================================================================
+📊 BẢNG TỔNG KẾT ĐÁNH GIÁ ĐỊNH LƯỢNG: RegFormer (120.0°)
+   (Slurm Job ID: 136448 | Tổng số lát cắt: 757)
+================================================================================
+Patient ID   | Slices   | PSNR (dB)    | SSIM       | RMSE      
+--------------------------------------------------------------------------------
+L058         | 210      | 32.6885      | 0.9373     | 0.023120  
+L064         | 209      | 34.4935      | 0.9441     | 0.018313  
+L094         | 136      | 37.6348      | 0.9337     | 0.013442  
+L107         | 202      | 34.6517      | 0.9442     | 0.018060  
+--------------------------------------------------------------------------------
+OVERALL (Headline Mean ± Std qua 4 bệnh nhân):
+  • PSNR: 34.87 ± 1.77 dB
+  • SSIM: 0.9398 ± 0.0045
+  • RMSE: 0.018234 ± 0.003423
+================================================================================
+
+================================================================================
+🎯 ĐÁNH GIÁ: DuDoTrans LA-90° (64 views)
+================================================================================
+[INFO] Git rev-parse HEAD: 071c81892e2eebaaef7bc8f8ffc9ab0d66fcea87
+[INFO] Slurm Job ID: 136448
+[INFO] Đã chọn checkpoint tốt nhất: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/DuDoTrans_90/DuDoTrans_AAPM_LA_90deg_view64/epoch=28-val_psnr=24.2597.ckpt (val_psnr = 24.2597 dB)
+================================================================================
+🔍 ĐÁNH GIÁ MÔ HÌNH BASELINE: DuDoTrans (Dual-Domain Transformer)
+- Tệp checkpoint: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/DuDoTrans_90/DuDoTrans_AAPM_LA_90deg_view64/epoch=28-val_psnr=24.2597.ckpt
+- Tập dữ liệu: AAPM | Dải góc: 90.0° (Views: 64)
+- Bệnh nhân kiểm thử: ['L058', 'L064', 'L094', 'L107']
+- File CSV xuất kết quả per-slice: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+================================================================================
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+🔍 Bắt đầu đánh giá DuDoTrans (Góc 90.0°) trên 757 lát cắt...
+✅ Đã ghi nhận 757 dòng kết quả lát cắt vào: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+
+================================================================================
+📊 BẢNG TỔNG KẾT ĐÁNH GIÁ ĐỊNH LƯỢNG: DuDoTrans (90.0°)
+   (Slurm Job ID: 136448 | Tổng số lát cắt: 757)
+================================================================================
+Patient ID   | Slices   | PSNR (dB)    | SSIM       | RMSE      
+--------------------------------------------------------------------------------
+L058         | 210      | 21.1641      | 0.6573     | 0.102161  
+L064         | 209      | 22.4873      | 0.6875     | 0.085062  
+L094         | 136      | 22.4873      | 0.7002     | 0.090454  
+L107         | 202      | 23.0936      | 0.7082     | 0.082295  
+--------------------------------------------------------------------------------
+OVERALL (Headline Mean ± Std qua 4 bệnh nhân):
+  • PSNR: 22.31 ± 0.71 dB
+  • SSIM: 0.6883 ± 0.0194
+  • RMSE: 0.089993 ± 0.007613
+================================================================================
+
+================================================================================
+🎯 ĐÁNH GIÁ: DuDoTrans LA-120° (64 views)
+================================================================================
+[INFO] Git rev-parse HEAD: 071c81892e2eebaaef7bc8f8ffc9ab0d66fcea87
+[INFO] Slurm Job ID: 136448
+[INFO] Đã chọn checkpoint tốt nhất: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/DuDoTrans_120/DuDoTrans_AAPM_LA_120deg_view64/epoch=18-val_psnr=26.6571.ckpt (val_psnr = 26.6571 dB)
+================================================================================
+🔍 ĐÁNH GIÁ MÔ HÌNH BASELINE: DuDoTrans (Dual-Domain Transformer)
+- Tệp checkpoint: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/DuDoTrans_120/DuDoTrans_AAPM_LA_120deg_view64/epoch=18-val_psnr=26.6571.ckpt
+- Tập dữ liệu: AAPM | Dải góc: 120.0° (Views: 64)
+- Bệnh nhân kiểm thử: ['L058', 'L064', 'L094', 'L107']
+- File CSV xuất kết quả per-slice: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+================================================================================
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+🔍 Bắt đầu đánh giá DuDoTrans (Góc 120.0°) trên 757 lát cắt...
+✅ Đã ghi nhận 757 dòng kết quả lát cắt vào: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+
+================================================================================
+📊 BẢNG TỔNG KẾT ĐÁNH GIÁ ĐỊNH LƯỢNG: DuDoTrans (120.0°)
+   (Slurm Job ID: 136448 | Tổng số lát cắt: 757)
+================================================================================
+Patient ID   | Slices   | PSNR (dB)    | SSIM       | RMSE      
+--------------------------------------------------------------------------------
+L058         | 210      | 23.8073      | 0.6941     | 0.075094  
+L064         | 209      | 24.7927      | 0.7228     | 0.063276  
+L094         | 136      | 25.5659      | 0.7459     | 0.056255  
+L107         | 202      | 25.4094      | 0.7449     | 0.057443  
+--------------------------------------------------------------------------------
+OVERALL (Headline Mean ± Std qua 4 bệnh nhân):
+  • PSNR: 24.89 ± 0.69 dB
+  • SSIM: 0.7269 ± 0.0211
+  • RMSE: 0.063017 ± 0.007462
+================================================================================
+
+================================================================================
+🎯 ĐÁNH GIÁ: SOLAR_DualMamba LA-90° (64 views)
+================================================================================
+[INFO] Git rev-parse HEAD: 071c81892e2eebaaef7bc8f8ffc9ab0d66fcea87
+[INFO] Slurm Job ID: 136448
+[INFO] Đã chọn checkpoint tốt nhất: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_90/solar_dualmamba_la-epoch=28-val_psnr=32.0122-val_ssim=0.9004.ckpt (val_psnr = 32.0122 dB)
+================================================================================
+🔍 ĐÁNH GIÁ MÔ HÌNH ĐỘT PHÁ MIỀN KÉP: SOLAR_DualMamba (Sinogram Bi-Mamba + Newton-CG Swin)
+- Tệp checkpoint: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_90/solar_dualmamba_la-epoch=28-val_psnr=32.0122-val_ssim=0.9004.ckpt
+- Tập dữ liệu: AAPM | Dải góc: 90.0° (Views: 64)
+- Bệnh nhân kiểm thử: ['L058', 'L064', 'L094', 'L107']
+- File CSV xuất kết quả per-slice: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+================================================================================
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+🔍 Bắt đầu đánh giá SOLAR_DualMamba (Góc 90.0°) trên 757 lát cắt...
+✅ Đã ghi nhận 757 dòng kết quả lát cắt vào: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+
+================================================================================
+📊 BẢNG TỔNG KẾT ĐÁNH GIÁ ĐỊNH LƯỢNG: SOLAR_DualMamba (90.0°)
+   (Slurm Job ID: 136448 | Tổng số lát cắt: 757)
+================================================================================
+Patient ID   | Slices   | PSNR (dB)    | SSIM       | RMSE      
+--------------------------------------------------------------------------------
+L058         | 210      | 28.1812      | 0.8684     | 0.039078  
+L064         | 209      | 30.0143      | 0.8779     | 0.031037  
+L094         | 136      | 32.5507      | 0.8406     | 0.023545  
+L107         | 202      | 30.4974      | 0.8873     | 0.029267  
+--------------------------------------------------------------------------------
+OVERALL (Headline Mean ± Std qua 4 bệnh nhân):
+  • PSNR: 30.31 ± 1.56 dB
+  • SSIM: 0.8685 ± 0.0175
+  • RMSE: 0.030732 ± 0.005558
+================================================================================
+
+================================================================================
+🎯 ĐÁNH GIÁ: SOLAR_DualMamba LA-120° (64 views)
+================================================================================
+[INFO] Git rev-parse HEAD: 071c81892e2eebaaef7bc8f8ffc9ab0d66fcea87
+[INFO] Slurm Job ID: 136448
+[INFO] Đã chọn checkpoint tốt nhất: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_120/solar_dualmamba_la-epoch=17-val_psnr=34.5662-val_ssim=0.9299.ckpt (val_psnr = 34.5662 dB)
+================================================================================
+🔍 ĐÁNH GIÁ MÔ HÌNH ĐỘT PHÁ MIỀN KÉP: SOLAR_DualMamba (Sinogram Bi-Mamba + Newton-CG Swin)
+- Tệp checkpoint: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_120/solar_dualmamba_la-epoch=17-val_psnr=34.5662-val_ssim=0.9299.ckpt
+- Tập dữ liệu: AAPM | Dải góc: 120.0° (Views: 64)
+- Bệnh nhân kiểm thử: ['L058', 'L064', 'L094', 'L107']
+- File CSV xuất kết quả per-slice: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+================================================================================
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+[TEST] Loaded 757 CT slices from /datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256 (split: test).
+[SPLIT GUARD OK] AAPM stage='test': {'test': 757}
+🔍 Bắt đầu đánh giá SOLAR_DualMamba (Góc 120.0°) trên 757 lát cắt...
+✅ Đã ghi nhận 757 dòng kết quả lát cắt vào: /datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/benchmark_per_slice_results.csv
+
+================================================================================
+📊 BẢNG TỔNG KẾT ĐÁNH GIÁ ĐỊNH LƯỢNG: SOLAR_DualMamba (120.0°)
+   (Slurm Job ID: 136448 | Tổng số lát cắt: 757)
+================================================================================
+Patient ID   | Slices   | PSNR (dB)    | SSIM       | RMSE      
+--------------------------------------------------------------------------------
+L058         | 210      | 31.3568      | 0.9097     | 0.027078  
+L064         | 209      | 32.7317      | 0.9159     | 0.022910  
+L094         | 136      | 35.6395      | 0.8721     | 0.016535  
+L107         | 202      | 32.9149      | 0.9212     | 0.022629  
+--------------------------------------------------------------------------------
+OVERALL (Headline Mean ± Std qua 4 bệnh nhân):
+  • PSNR: 33.16 ± 1.55 dB
+  • SSIM: 0.9047 ± 0.0193
+  • RMSE: 0.022288 ± 0.003760
+================================================================================
+
+[INFO] Batched benchmark hoàn tất thành công lúc Wed Nov 25 01:01:08 AM +07 2026
+[INFO] cleanup rc=0 at Wed Nov 25 01:01:08 AM +07 2026

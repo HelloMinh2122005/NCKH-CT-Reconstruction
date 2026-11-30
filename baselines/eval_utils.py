@@ -238,6 +238,7 @@ def run_slice_by_slice_evaluation(
     device: Optional[str] = None,
     dataset_type: str = "aapm",
     allow_custom_split: bool = False,
+    split: str = "test",
 ) -> dict:
     """
     Thực hiện đánh giá toàn diện mô hình trên tập kiểm thử (Test Cohort) theo từng lát cắt.
@@ -257,12 +258,16 @@ def run_slice_by_slice_evaluation(
         output_csv: Đường dẫn tệp CSV lưu kết quả theo lát cắt.
         job_id: Mã định danh Slurm Job (mặc định: 'local').
         device: Thiết bị tính toán ('cuda' hoặc 'cpu').
+        split: Phân chia cần đánh giá ('test' mặc định như v1, hoặc 'val' cho L110 rescore).
         
     Returns:
         Dictionary chứa bảng thống kê tổng hợp kết quả.
     """
     import numpy as np
     import torch
+
+    if split not in ("test", "val"):
+        raise ValueError(f"split phải là 'test' hoặc 'val', nhận được: {split!r}")
 
     if device is None:
         device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -271,17 +276,27 @@ def run_slice_by_slice_evaluation(
     model.eval()
 
     # Thiết lập tập kiểm thử và bật cờ trả về đường dẫn tệp
-    datamodule.setup("test")
-    # Kiểm tra nghiêm ngặt số lượng lát cắt tập kiểm thử AAPM (757 lát) theo split.md (T0.6)
-    if (dataset_type or "aapm").lower() == "aapm":
-        assert_aapm_split_counts(datamodule, "test", allow_custom_split=allow_custom_split)
-    test_dataset = getattr(datamodule, "test_dataset", None)
-    if test_dataset is not None:
-        test_dataset.return_path = True
+    if split == "val":
+        # Đánh giá trên tập kiểm định L110 (setup('fit') + val_dataloader) với cùng chuẩn metrics-decision.md
+        datamodule.setup("fit")
+        if (dataset_type or "aapm").lower() == "aapm":
+            assert_aapm_split_counts(datamodule, "fit", allow_custom_split=allow_custom_split)
+        eval_dataset = getattr(datamodule, "val_dataset", None)
+        if eval_dataset is not None:
+            eval_dataset.return_path = True
+        eval_loader = datamodule.val_dataloader()
+    else:
+        datamodule.setup("test")
+        # Kiểm tra nghiêm ngặt số lượng lát cắt tập kiểm thử AAPM (757 lát) theo split.md (T0.6)
+        if (dataset_type or "aapm").lower() == "aapm":
+            assert_aapm_split_counts(datamodule, "test", allow_custom_split=allow_custom_split)
+        eval_dataset = getattr(datamodule, "test_dataset", None)
+        if eval_dataset is not None:
+            eval_dataset.return_path = True
+        eval_loader = datamodule.test_dataloader()
 
-    test_loader = datamodule.test_dataloader()
-    total_slices = len(test_dataset) if test_dataset is not None else len(test_loader)
-    print(f"🔍 Bắt đầu đánh giá {method_name} (Góc {angle_deg:.1f}°) trên {total_slices} lát cắt...")
+    total_slices = len(eval_dataset) if eval_dataset is not None else len(eval_loader)
+    print(f"🔍 Bắt đầu đánh giá {method_name} (Góc {angle_deg:.1f}°, split={split}) trên {total_slices} lát cắt...")
 
     csv_file = None
     if output_csv:
@@ -296,7 +311,7 @@ def run_slice_by_slice_evaluation(
 
     slice_counter = 0
     with torch.no_grad():
-        for batch_idx, batch in enumerate(test_loader):
+        for batch_idx, batch in enumerate(eval_loader):
             # Xử lý linh hoạt cấu trúc batch (có hoặc không có đường dẫn file)
             if len(batch) == 4 and isinstance(batch[0], (list, tuple)):
                 paths, phantom, fbp_u, sino = batch

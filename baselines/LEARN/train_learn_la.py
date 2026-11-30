@@ -28,6 +28,44 @@ from data.split_guards import assert_aapm_split_counts
 from baselines.LEARN.models import LEARN_LA
 
 
+def _str2bool(value):
+    """Chuyển chuỗi dòng lệnh sang bool nghiêm ngặt ('true'/'1'/'yes' hoặc 'false'/'0'/'no')."""
+    if isinstance(value, bool):
+        return value
+    norm = str(value).strip().lower()
+    if norm in ("true", "1", "yes"):
+        return True
+    if norm in ("false", "0", "no"):
+        return False
+    raise argparse.ArgumentTypeError(f"Giá trị boolean không hợp lệ: {value!r}")
+
+
+class EpochLRPrinterCallback(getattr(pl, "Callback", object)):
+    """
+    In tốc độ học (learning rate) hiện tại ra stdout ở đầu (và cuối) mỗi epoch huấn luyện.
+    Chỉ đọc param_groups[0]['lr'], hoàn toàn không làm thay đổi trạng thái optimizer, scheduler hay RNG.
+    """
+
+    @staticmethod
+    def _read_lr(trainer) -> float:
+        optimizers = getattr(trainer, "optimizers", None) or []
+        if optimizers and getattr(optimizers[0], "param_groups", None):
+            return float(optimizers[0].param_groups[0]["lr"])
+        return float("nan")
+
+    def on_train_epoch_start(self, trainer, pl_module):
+        # Ghi nhận LR ngay đầu epoch trước khi bất kỳ bước tối ưu nào chạy (hữu ích nếu epoch phân kỳ giữa chừng)
+        epoch = getattr(trainer, "current_epoch", 0)
+        lr = self._read_lr(trainer)
+        print(f"[LR] epoch={epoch} lr={lr:.8e} phase=start", flush=True)
+
+    def on_train_epoch_end(self, trainer, pl_module):
+        # Ghi nhận thêm LR tại thời điểm kết thúc epoch huấn luyện
+        epoch = getattr(trainer, "current_epoch", 0)
+        lr = self._read_lr(trainer)
+        print(f"[LR] epoch={epoch} lr={lr:.8e} phase=end", flush=True)
+
+
 
 def parse_args():
     """
@@ -216,6 +254,14 @@ def parse_args():
         default=False,
         help="Cho phép bỏ qua kiểm tra số lát cắt chuẩn AAPM (8218/133) khi chạy smoke test nhỏ có chủ đích"
     )
+    parser.add_argument(
+        "--log_lr_per_epoch",
+        type=_str2bool,
+        nargs="?",
+        const=True,
+        default=False,
+        help="In '[LR] epoch=<e> lr=<val>' ra stdout mỗi epoch (mặc định = False, giữ nguyên hành vi gốc)"
+    )
     
     return parser.parse_args()
 
@@ -310,6 +356,10 @@ def main():
         save_last=True,
     )
     lr_monitor = LearningRateMonitor(logging_interval="epoch")
+    callbacks = [checkpoint_callback, lr_monitor]
+    if args.log_lr_per_epoch:
+        # Chỉ gắn callback in LR mỗi epoch khi bật tường minh --log_lr_per_epoch
+        callbacks.append(EpochLRPrinterCallback())
     
     logger = TensorBoardLogger(
         save_dir=args.log_dir,
@@ -322,7 +372,7 @@ def main():
         accelerator="gpu" if torch.cuda.is_available() else "cpu",
         devices=1,
         logger=logger,
-        callbacks=[checkpoint_callback, lr_monitor],
+        callbacks=callbacks,
         log_every_n_steps=10,
         limit_train_batches=args.limit_train_batches,
         limit_val_batches=args.limit_val_batches,

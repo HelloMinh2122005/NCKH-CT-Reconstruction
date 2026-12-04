@@ -275,7 +275,8 @@ class TestSolarV2Scripts(unittest.TestCase):
         self.assertIn("#SBATCH --partition=normal", c)
         self.assertIn("#SBATCH --gres=gpu:2g.35gb:1", c)
         self.assertIn("#SBATCH --time=02:00:00", c)
-        self.assertIn('SOLAR_VARIANT="${SOLAR_VARIANT:-${1:-v2P}}"', c)
+        # Sau V2.9 (gate-selection.md), mặc định chạy v2F khi nộp sbatch trần không tham số
+        self.assertIn('SOLAR_VARIANT="${SOLAR_VARIANT:-${1:-v2F}}"', c)
         self.assertIn('INCLUDE_LEARN_RERUN="${INCLUDE_LEARN_RERUN:-1}"', c)
         self.assertIn("reports/hpc-uit-55p/solar_v2_test_per_slice_results.csv", c)
         self.assertEqual(_extract_bash_array(c, "TEST_PATIENTS"), ["L058", "L064", "L094", "L107"])
@@ -283,6 +284,46 @@ class TestSolarV2Scripts(unittest.TestCase):
         self.assertIn("saved_models_55p/LEARN_90_rerun", c)
         self.assertIn("baselines/LEARN/test_learn_la.py", c)
         self.assertIn("baselines/SOLAR_DualMamba/test_solar_dualmamba_la.py", c)
+
+        # Kiểm thử thực thi bash khối chọn mặc định SOLAR_VARIANT và INCLUDE_LEARN_RERUN
+        m = re.search(
+            r'(SOLAR_VARIANT="\$\{SOLAR_VARIANT:-\$\{1:-[^}]+\}\}".*?INCLUDE_LEARN_RERUN="\$\{INCLUDE_LEARN_RERUN:-1\}")',
+            c,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(m, "Không tìm thấy khối cấu hình SOLAR_VARIANT/INCLUDE_LEARN_RERUN trong test_solar_v2_hpcuit.sh")
+        variant_block = m.group(1)
+        clean_env = {k: v for k, v in os.environ.items() if k not in ("SOLAR_VARIANT", "INCLUDE_LEARN_RERUN")}
+
+        # 1) Chạy trần (không --export, không đối số $1) -> phải ra v2F|1
+        r_default = subprocess.run(
+            ["bash", "-c", 'set -euo pipefail\n' + variant_block + '\necho "${SOLAR_VARIANT}|${INCLUDE_LEARN_RERUN}"'],
+            env=clean_env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r_default.returncode, 0, r_default.stderr)
+        self.assertEqual(r_default.stdout.strip(), "v2F|1")
+
+        # 2) Truyền đối số tường minh v2P -> phải giữ khả năng ghi đè v2P|1
+        r_override = subprocess.run(
+            ["bash", "-c", 'set -euo pipefail\n' + variant_block + '\necho "${SOLAR_VARIANT}|${INCLUDE_LEARN_RERUN}"', "_", "v2P"],
+            env=clean_env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r_override.returncode, 0, r_override.stderr)
+        self.assertEqual(r_override.stdout.strip(), "v2P|1")
+
+        # 3) Giá trị không hợp lệ -> phải thoát lỗi
+        bad_env = dict(clean_env, SOLAR_VARIANT="v2X")
+        r_bad = subprocess.run(
+            ["bash", "-c", 'set -euo pipefail\n' + variant_block],
+            env=bad_env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(r_bad.returncode, 0)
         # Tuyệt đối không ghi đè các tệp CSV v1
         for legacy_csv in [
             "benchmark_per_slice_results.csv",

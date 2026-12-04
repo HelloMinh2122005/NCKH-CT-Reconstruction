@@ -4,6 +4,8 @@
 # Run 20261130-solar-rootcause, proposal solar-v2-proposal.md §5 (Single test run):
 #   Chạy trên 4 bệnh nhân test đóng băng (L058, L064, L094, L107 = 757 lát) theo metrics-decision.md.
 #   Tham số hóa:
+#     SOLAR_VARIANT       = v2F (mặc định, đã chốt sau gate-selection.md) hoặc v2P
+#     [Cập nhật 2026-12-04, V2.9: đã đổi mặc định sang v2F; giữ nguyên dòng chú thích trước V2.9 bên dưới để tuân thủ bảo toàn chú thích]
 #     SOLAR_VARIANT       = v2P (mặc định) hoặc v2F (cấu hình đã chốt sau gate-selection.md)
 #     INCLUDE_LEARN_RERUN = 1 (mặc định: kèm đánh giá saved_models_55p/LEARN_90_rerun tại 90°), hoặc 0 để bỏ qua
 #     SCAN_IMPL           = để trống mặc định (dùng hparams trong checkpoint), hoặc đặt python/cuda để ghi đè
@@ -62,7 +64,8 @@ export TORCH_HOME=$XDG_CACHE_HOME/torch
 export HF_HOME=$XDG_CACHE_HOME/hf
 export TRITON_CACHE_DIR=$XDG_CACHE_HOME/triton
 
-SOLAR_VARIANT="${SOLAR_VARIANT:-${1:-v2P}}"
+# [Cập nhật 2026-12-04, V2.9] Đổi mặc định từ v2P sang v2F theo gate-selection.md để lệnh sbatch trần chạy đúng cấu hình đã chốt
+SOLAR_VARIANT="${SOLAR_VARIANT:-${1:-v2F}}"
 case "$SOLAR_VARIANT" in
     v2P|v2F) ;;
     *)

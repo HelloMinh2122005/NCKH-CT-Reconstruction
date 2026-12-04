@@ -15,6 +15,8 @@ import os
 import sys
 import time
 import argparse
+import contextlib
+import importlib
 from pathlib import Path
 import numpy as np
 import torch
@@ -22,6 +24,8 @@ import torch
 PROJECT_ROOT = str(Path(__file__).resolve().parent.parent)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
+
+from baselines.eval_utils import find_best_val_checkpoint
 
 # Danh sách 9 cột chuẩn của file CSV kết quả đo latency theo GT-03 / Wave E
 # [2026-11-20 T1.9] Bổ sung cột peak_vram_mb (tổng cộng 10 cột)
@@ -58,7 +62,7 @@ def format_csv_row(model, mean_ms, std_ms, fps, warmup_runs, test_runs, input_si
 def parse_args(args=None):
     parser = argparse.ArgumentParser(description="Đo lường Latency trên GPU MIG HPC-UIT")
     parser.add_argument("--model", type=str, required=True,
-                        choices=["learn", "regformer", "dudotrans", "longformer", "longnet", "mamba", "solar"],
+                        choices=["fbp", "learn", "regformer", "dudotrans", "longformer", "longnet", "mamba", "solar", "solar_v1", "solar_v2f"],
                         help="Tên mô hình cần đo latency")
     parser.add_argument("--input_size", type=int, default=256, help="Kích thước ảnh vuông (mặc định 256)")
     parser.add_argument("--num_view", type=int, default=64, help="Số lượng góc chiếu (mặc định 64)")
@@ -72,103 +76,165 @@ def parse_args(args=None):
     return parser.parse_args(args)
 
 
+# Bảng ánh xạ thống nhất giữa khóa mô hình CLI và lớp Lightning tương ứng
+_LIGHTNING_MODEL_SPECS = {
+    "learn": ("baselines.LEARN.models", "LEARN_LA"),
+    "regformer": ("baselines.RegFormer.models", "RegFormer_LA"),
+    "dudotrans": ("baselines.DuDoTrans.models", "DuDoTrans_LA"),
+    "longformer": ("baselines.LEARN_Longformer.models", "LEARN_Longformer_LA"),
+    "longnet": ("baselines.LEARN_LongNet.models", "LEARN_LongNet_LA"),
+    "mamba": ("baselines.LEARN_Mamba.models", "LEARN_Mamba_LA"),
+    "solar": ("baselines.SOLAR_DualMamba.models", "SOLAR_DualMamba_LA"),
+    "solar_v1": ("baselines.SOLAR_DualMamba.models", "SOLAR_DualMamba_LA"),
+    "solar_v2f": ("baselines.SOLAR_DualMamba.models", "SOLAR_DualMamba_LA"),
+}
+
+
+class FBPBenchmarkWrapper:
+    """
+    Vỏ bọc suy luận cho thuật toán giải tích FBP dùng trực tiếp toán tử fbp_op từ LEARN_LA.radon_transform.
+    Đầu vào forward: fbp_input (B, 1, H, W), sino_input (B, 1, V, D) -> Đầu ra: ảnh FBP (B, 1, H, W).
+    """
+
+    def __init__(self, fbp_op):
+        self.fbp_op = fbp_op
+
+    def to(self, device):
+        # Đưa toán tử ODL/PyTorch sang thiết bị tính toán đích (CUDA hoặc CPU)
+        if hasattr(self.fbp_op, "to"):
+            self.fbp_op = self.fbp_op.to(device)
+        return self
+
+    def eval(self):
+        if hasattr(self.fbp_op, "eval"):
+            self.fbp_op.eval()
+        return self
+
+    def __call__(self, fbp_input, sino_input):
+        # Tái tạo trực tiếp từ sinogram đo đạc: (B, 1, V=64, D=512) -> (B, 1, H=256, W=256)
+        return self.fbp_op(sino_input)
+
+
+@contextlib.contextmanager
+def _allow_unsafe_torch_load():
+    """
+    Tạm thời ép weights_only=False cho torch.load khi nạp checkpoint PyTorch Lightning
+    trên PyTorch 2.6+ (chứa numpy scalar trong hyper_parameters).
+    """
+    orig_load = getattr(torch, "load", None)
+    if orig_load is None:
+        yield
+        return
+
+    def _safe_load(*args, **kwargs):
+        kwargs["weights_only"] = False
+        return orig_load(*args, **kwargs)
+
+    torch.load = _safe_load
+    try:
+        yield
+    finally:
+        torch.load = orig_load
+
+
+def _resolve_checkpoint_path(ckpt_path):
+    """Phân giải đường dẫn checkpoint từ tệp hoặc thư mục (dùng find_best_val_checkpoint loại trừ last.ckpt)."""
+    if not ckpt_path:
+        return None
+    if os.path.isdir(ckpt_path):
+        return find_best_val_checkpoint(ckpt_path)
+    if not os.path.isfile(ckpt_path):
+        raise FileNotFoundError(
+            f"CRITICAL ERROR: Không tìm thấy tệp checkpoint '{ckpt_path}' (NO fallback)."
+        )
+    return ckpt_path
+
+
+def _extract_hparams_summary(model):
+    """Trích xuất các siêu tham số cốt lõi (n_iterations, untie_regularizer, scan_impl) để ghi log đối soát."""
+    hparams = getattr(model, "hparams", None)
+
+    def _pick(key):
+        if isinstance(hparams, dict) and key in hparams:
+            return hparams[key]
+        if hparams is not None and hasattr(hparams, key):
+            return getattr(hparams, key)
+        return getattr(model, key, "N/A")
+
+    return {
+        "n_iterations": _pick("n_iterations"),
+        "untie_regularizer": _pick("untie_regularizer"),
+        "scan_impl": _pick("scan_impl"),
+    }
+
+
 def load_model(args, device):
     """Khởi tạo mô hình dựa trên tên được chọn."""
     start_ang = float(np.deg2rad(-args.angle_range_deg / 2.0))
     end_ang = float(np.deg2rad(args.angle_range_deg / 2.0))
 
-    if args.model == "learn":
+    # Nhánh riêng cho FBP giải tích: chỉ dựng toán tử fbp_op, không khởi tạo mạng CNN của LEARN_LA
+    if args.model == "fbp":
         from baselines.LEARN.models import LEARN_LA
-        model = LEARN_LA(
+        # Gọi hàm radon_transform không qua instance để tránh cấp phát VRAM cho 14 block CNN
+        _, fbp_op = LEARN_LA.radon_transform(
+            None,
             num_view=args.num_view,
-            num_detectors=args.num_detectors,
             start_ang=start_ang,
             end_ang=end_ang,
-            input_size=args.input_size,
-        )
-    elif args.model == "regformer":
-        from baselines.RegFormer.models import RegFormer_LA
-        model = RegFormer_LA(
-            num_view=args.num_view,
             num_detectors=args.num_detectors,
-            start_ang=start_ang,
-            end_ang=end_ang,
             input_size=args.input_size,
         )
-    elif args.model == "dudotrans":
-        from baselines.DuDoTrans.models import DuDoTrans_LA
-        model = DuDoTrans_LA(
-            num_view=args.num_view,
-            num_detectors=args.num_detectors,
-            start_ang=start_ang,
-            end_ang=end_ang,
-            input_size=args.input_size,
+        model = FBPBenchmarkWrapper(fbp_op)
+        model.to(device)
+        model.eval()
+        print(
+            f"[INFO] Loaded model=fbp | ckpt_path=<none (analytical FBP)> | "
+            f"hparams: n_iterations=N/A, untie_regularizer=N/A, scan_impl=N/A"
         )
-    elif args.model == "longformer":
-        from baselines.LEARN_Longformer.models import LEARN_Longformer_LA
-        model = LEARN_Longformer_LA(
-            num_view=args.num_view,
-            num_detectors=args.num_detectors,
-            start_ang=start_ang,
-            end_ang=end_ang,
-            input_size=args.input_size,
-        )
-    elif args.model == "longnet":
-        from baselines.LEARN_LongNet.models import LEARN_LongNet_LA
-        model = LEARN_LongNet_LA(
-            num_view=args.num_view,
-            num_detectors=args.num_detectors,
-            start_ang=start_ang,
-            end_ang=end_ang,
-            input_size=args.input_size,
-        )
-    elif args.model == "mamba":
-        from baselines.LEARN_Mamba.models import LEARN_Mamba_LA
-        model = LEARN_Mamba_LA(
-            num_view=args.num_view,
-            num_detectors=args.num_detectors,
-            start_ang=start_ang,
-            end_ang=end_ang,
-            input_size=args.input_size,
-        )
-    elif args.model == "solar":
-        from baselines.SOLAR_DualMamba.models import SOLAR_DualMamba_LA
-        model = SOLAR_DualMamba_LA(
-            num_view=args.num_view,
-            num_detectors=args.num_detectors,
-            start_ang=start_ang,
-            end_ang=end_ang,
-            input_size=args.input_size,
-        )
-    else:
+        return model
+
+    if args.model not in _LIGHTNING_MODEL_SPECS:
         raise ValueError(f"Unknown model: {args.model}")
+
+    # [2026-11-20 T1.9] Nạp trọng số checkpoint từ file hoặc thư mục nếu được chỉ định
+    # [2026-12-04 T4.4] Phân giải và kiểm tra fail-fast checkpoint trước khi nạp module nặng; nạp qua <Class>.load_from_checkpoint để giữ nguyên hyper_parameters (như v2F untie_regularizer=True, scan_impl='cuda')
+    raw_ckpt_path = getattr(args, "ckpt_path", None)
+    resolved_ckpt = _resolve_checkpoint_path(raw_ckpt_path)
+
+    mod_path, cls_name = _LIGHTNING_MODEL_SPECS[args.model]
+    model_mod = importlib.import_module(mod_path)
+    model_cls = getattr(model_mod, cls_name)
+
+    if resolved_ckpt is not None:
+        print(f"[INFO] Nạp trọng số checkpoint bằng {cls_name}.load_from_checkpoint từ: {resolved_ckpt}")
+        with _allow_unsafe_torch_load():
+            model = model_cls.load_from_checkpoint(resolved_ckpt, map_location=device)
+    else:
+        init_kwargs = dict(
+            num_view=args.num_view,
+            num_detectors=args.num_detectors,
+            start_ang=start_ang,
+            end_ang=end_ang,
+            input_size=args.input_size,
+        )
+        if args.model == "solar_v2f":
+            # Khi benchmark kiến trúc v2-F không kèm ckpt, khởi tạo đúng cấu hình v2-F
+            init_kwargs.update(
+                untie_regularizer=True,
+                scan_impl="cuda",
+                cg_curv_guard=True,
+            )
+        model = model_cls(**init_kwargs)
 
     model.to(device)
     model.eval()
 
-    # [2026-11-20 T1.9] Nạp trọng số checkpoint từ file hoặc thư mục nếu được chỉ định
-    if getattr(args, "ckpt_path", None):
-        ckpt_path = args.ckpt_path
-        if os.path.isdir(ckpt_path):
-            ckpts = [os.path.join(ckpt_path, f) for f in os.listdir(ckpt_path) if f.endswith(".ckpt")]
-            if ckpts:
-                best_ckpts = [f for f in ckpts if "val_psnr" in os.path.basename(f)]
-                ckpt_path = sorted(best_ckpts)[-1] if best_ckpts else sorted(ckpts)[0]
-            else:
-                ckpt_path = None
-        if ckpt_path and os.path.isfile(ckpt_path):
-            print(f"[INFO] Nạp trọng số checkpoint từ: {ckpt_path}")
-            try:
-                ckpt_data = torch.load(ckpt_path, map_location=device)
-                state_dict = ckpt_data.get("state_dict", ckpt_data)
-                clean_state = {}
-                for k, v in state_dict.items():
-                    clean_k = k[6:] if k.startswith("model.") else k
-                    clean_state[clean_k] = v
-                model.load_state_dict(clean_state, strict=False)
-            except Exception as e:
-                print(f"[WARN] Không thể nạp trọng số từ {ckpt_path}: {e}")
-
+    hp = _extract_hparams_summary(model)
+    print(
+        f"[INFO] Loaded model={args.model} | ckpt_path={resolved_ckpt or '<uninitialized>'} | "
+        f"hparams: n_iterations={hp['n_iterations']}, untie_regularizer={hp['untie_regularizer']}, scan_impl={hp['scan_impl']}"
+    )
     return model
 
 

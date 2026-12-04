@@ -77,7 +77,9 @@ export TRITON_CACHE_DIR=$XDG_CACHE_HOME/triton
 
 # Tệp CSV lưu trữ kết quả benchmark độ trễ suy luận chuẩn hóa theo Wave E
 # [2026-11-20 T1.6/T1.9] Xuất kết quả vào thư mục báo cáo riêng reports/hpc-uit-55p/
-CSV_OUTPUT="$REPO/reports/hpc-uit-55p/benchmark_latency_results.csv"
+# [2026-12-04 T4.4] Xuất ra tệp CSV sạch mới cho bảng T4 (tuyệt đối không chạm benchmark_latency_results.csv cũ của 42423)
+CSV_OUTPUT="$REPO/reports/hpc-uit-55p/benchmark_latency_t4_results.csv"
+rm -f "$CSV_OUTPUT"
 
 # Nếu người dùng truyền danh sách mô hình từ dòng lệnh thì dùng danh sách đó,
 # ngược lại mặc định đo toàn bộ 4 mô hình cốt lõi của Wave A/E và 3 baseline mở rộng
@@ -86,7 +88,8 @@ if [ "$#" -gt 0 ]; then
 else
     # 4 mô hình cốt lõi Wave A: SOLAR_DualMamba, LEARN, RegFormer, DuDoTrans
     # 3 baseline mở rộng: Mamba, Longformer, LongNet
-    TARGET_MODELS=("solar" "learn" "regformer" "dudotrans" "mamba" "longformer" "longnet")
+    # [2026-12-04 T4.4] Đo thống nhất toàn bộ 5 phương pháp luận văn + SOLAR v1 trong cùng 1 job
+    TARGET_MODELS=("fbp" "dudotrans" "learn" "regformer" "solar_v1" "solar_v2f")
 fi
 
 echo "[INFO] Danh sách mô hình đo lường: ${TARGET_MODELS[*]}"
@@ -95,16 +98,26 @@ echo "[INFO] Đường dẫn tệp CSV kết quả: $CSV_OUTPUT"
 # Hàm phụ trợ kiểm tra và đối soát đường dẫn checkpoint Wave A 90°
 # Giúp xác nhận nguồn gốc mô hình tương ứng trong saved_models/
 # [2026-11-20 T1.6/T1.9] Ưu tiên tìm trong saved_models_55p
+# [2026-12-04 T4.4] Khớp logic find_best_val_checkpoint (loại trừ last.ckpt) và dừng lỗi ngay nếu thiếu checkpoint
 check_wave_a_checkpoint() {
     local MODEL_KEY="$1"
     local CKPT_DIR=""
 
+    if [ "$MODEL_KEY" = "fbp" ]; then
+        FOUND_CKPT=""
+        echo "[INFO] Mô hình FBP giải tích không sử dụng checkpoint."
+        return 0
+    fi
+
     case "$MODEL_KEY" in
-        "solar")
+        "solar_v1"|"solar")
             CKPT_DIR="$REPO/saved_models_55p/SOLAR_DualMamba_90"
             ;;
+        "solar_v2f")
+            CKPT_DIR="$REPO/saved_models_55p/SOLAR_DualMamba_v2F_90"
+            ;;
         "learn")
-            CKPT_DIR="$REPO/saved_models_55p/LEARN_90"
+            CKPT_DIR="$REPO/saved_models_55p/LEARN_90_rerun"
             ;;
         "regformer")
             CKPT_DIR="$REPO/saved_models_55p/RegFormer_90"
@@ -121,19 +134,35 @@ check_wave_a_checkpoint() {
         "longnet")
             CKPT_DIR="$REPO/saved_models_55p/LEARN_LongNet_90"
             ;;
+        *)
+            echo "[ERROR] Không rõ ánh xạ checkpoint 55p cho mô hình: $MODEL_KEY (NO fallback)." >&2
+            exit 1
+            ;;
     esac
 
     FOUND_CKPT=""
-    if [ -n "$CKPT_DIR" ] && [ -d "$CKPT_DIR" ]; then
-        FOUND_CKPT=$(find "$CKPT_DIR" -name "*.ckpt" 2>/dev/null | head -n 1)
-        if [ -n "$FOUND_CKPT" ]; then
-            echo "[INFO] Khớp checkpoint Wave A (90°): $FOUND_CKPT"
-        else
-            echo "[INFO] Thư mục checkpoint tồn tại nhưng chưa có tệp .ckpt: $CKPT_DIR"
-        fi
-    else
-        echo "[INFO] Chưa có thư mục checkpoint Wave A cục bộ cho ${MODEL_KEY} (${CKPT_DIR:-N/A}), tiến hành benchmark trực tiếp kiến trúc mô hình."
+    if [ ! -d "$CKPT_DIR" ]; then
+        echo "[ERROR] Thiếu thư mục checkpoint 55p cho ${MODEL_KEY}: $CKPT_DIR (NO fallback)." >&2
+        exit 1
     fi
+
+    # Chọn checkpoint có val_psnr cao nhất theo giá trị số và loại bỏ hoàn toàn last.ckpt
+    FOUND_CKPT=$(
+        while IFS= read -r ckpt_file; do
+            base=$(basename "$ckpt_file")
+            if [[ "$base" =~ val_psnr=([0-9]+(\.[0-9]+)?) ]]; then
+                echo "${BASH_REMATCH[1]}|$ckpt_file"
+            fi
+        done < <(find "$CKPT_DIR" -type f -name "*.ckpt" ! -name "last.ckpt" 2>/dev/null) \
+        | LC_ALL=C awk -F'|' 'NR==1 || ($1 + 0) > (best + 0) { best = $1 + 0; path = $2 } END { if (path != "") print path }'
+    )
+
+    if [ -z "$FOUND_CKPT" ] || [ ! -f "$FOUND_CKPT" ]; then
+        echo "[ERROR] Không tìm thấy checkpoint val_psnr hợp lệ (loại trừ last.ckpt) trong $CKPT_DIR cho ${MODEL_KEY} (NO fallback)." >&2
+        exit 1
+    fi
+
+    echo "[INFO] Khớp checkpoint best val_psnr cho ${MODEL_KEY} (90°): $FOUND_CKPT"
 }
 
 # Lặp qua từng mô hình để đo lường độ trễ suy luận và VRAM theo đúng giao thức khoa học

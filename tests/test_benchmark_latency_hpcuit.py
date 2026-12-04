@@ -98,6 +98,12 @@ class TestBenchmarkLatencyHPCUIT(unittest.TestCase):
         with self.assertRaises(SystemExit):
             parse_args(["--model", "unknown_model"])
 
+    def test_t4_model_choices_supported(self):
+        """[T4.4] Kiểm tra CLI hỗ trợ thêm fbp, solar_v1, solar_v2f cùng các mô hình cũ."""
+        for m in ["fbp", "solar_v1", "solar_v2f", "dudotrans", "learn", "regformer", "solar"]:
+            args = parse_args(["--model", m])
+            self.assertEqual(args.model, m)
+
     def test_csv_columns_schema(self):
         """Kiểm tra schema 9 cột xuất ra CSV theo đúng đặc tả yêu cầu."""
         # [2026-11-20 T1.9] Bổ sung peak_vram_mb (10 cột)

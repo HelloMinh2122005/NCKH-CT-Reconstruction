@@ -97,6 +97,7 @@ class TestBenchmarkLatencyVRAM(unittest.TestCase):
 
     def test_load_model_with_mock_checkpoint_file(self):
         """Kiểm tra load_model nạp state_dict từ file .ckpt khi truyền --ckpt_path."""
+        # [2026-12-04 T4.4] Cập nhật sang chuẩn load_from_checkpoint thay cho load_state_dict(strict=False)
         import torch
         with tempfile.NamedTemporaryFile(suffix=".ckpt", delete=False) as tmp_ckpt:
             tmp_ckpt.write(b"dummy_ckpt_bytes")
@@ -105,22 +106,183 @@ class TestBenchmarkLatencyVRAM(unittest.TestCase):
         try:
             mock_model = MagicMock()
             mock_model.to.return_value = mock_model
+            mock_model.eval.return_value = mock_model
+            mock_model.hparams = {"n_iterations": 14}
             args = parse_args(["--model", "learn", "--ckpt_path", tmp_ckpt_path])
 
             mock_models_module = types.ModuleType("baselines.LEARN.models")
-            mock_models_module.LEARN_LA = MagicMock(return_value=mock_model)
+            mock_learn_cls = MagicMock()
+            mock_learn_cls.load_from_checkpoint.return_value = mock_model
+            mock_models_module.LEARN_LA = mock_learn_cls
 
             if not hasattr(torch, "load"):
                 torch.load = MagicMock()
-            with patch.dict(sys.modules, {"baselines.LEARN.models": mock_models_module}), \
-                 patch.object(torch, "load", return_value={"state_dict": {"weight": 1}}) as mock_load:
+            with patch.dict(sys.modules, {"baselines.LEARN.models": mock_models_module}):
                 loaded = load_model(args, device="cpu")
-                self.assertIsNotNone(loaded)
-                mock_load.assert_called_once()
-                mock_model.load_state_dict.assert_called_once()
+                self.assertIs(loaded, mock_model)
+                mock_learn_cls.load_from_checkpoint.assert_called_once_with(
+                    tmp_ckpt_path,
+                    map_location="cpu",
+                )
+                mock_learn_cls.assert_not_called()
+                mock_model.load_state_dict.assert_not_called()
         finally:
             if os.path.exists(tmp_ckpt_path):
                 os.remove(tmp_ckpt_path)
+
+    def test_load_solar_v2f_uses_load_from_checkpoint_preserving_hparams(self):
+        """[T4.4] Kiểm tra solar_v2f nạp qua SOLAR_DualMamba_LA.load_from_checkpoint giữ nguyên hparams v2F và in log."""
+        import io
+        from contextlib import redirect_stdout
+
+        with tempfile.NamedTemporaryFile(suffix=".ckpt", delete=False) as tmp_ckpt:
+            tmp_ckpt.write(b"dummy_v2f_ckpt")
+            tmp_ckpt_path = tmp_ckpt.name
+
+        try:
+            mock_model = MagicMock()
+            mock_model.to.return_value = mock_model
+            mock_model.eval.return_value = mock_model
+            mock_model.hparams = {
+                "n_iterations": 8,
+                "untie_regularizer": True,
+                "scan_impl": "cuda",
+            }
+            args = parse_args(["--model", "solar_v2f", "--ckpt_path", tmp_ckpt_path])
+
+            mock_solar_module = types.ModuleType("baselines.SOLAR_DualMamba.models")
+            mock_solar_cls = MagicMock()
+            mock_solar_cls.load_from_checkpoint.return_value = mock_model
+            mock_solar_module.SOLAR_DualMamba_LA = mock_solar_cls
+
+            buf = io.StringIO()
+            with patch.dict(sys.modules, {"baselines.SOLAR_DualMamba.models": mock_solar_module}), \
+                 redirect_stdout(buf):
+                loaded = load_model(args, device="cpu")
+
+            self.assertIs(loaded, mock_model)
+            mock_solar_cls.load_from_checkpoint.assert_called_once_with(
+                tmp_ckpt_path,
+                map_location="cpu",
+            )
+            mock_solar_cls.assert_not_called()
+            stdout = buf.getvalue()
+            self.assertIn(tmp_ckpt_path, stdout)
+            self.assertIn("n_iterations=8", stdout)
+            self.assertIn("untie_regularizer=True", stdout)
+            self.assertIn("scan_impl=cuda", stdout)
+        finally:
+            if os.path.exists(tmp_ckpt_path):
+                os.remove(tmp_ckpt_path)
+
+    def test_load_all_lightning_models_via_load_from_checkpoint(self):
+        """[T4.4] Kiểm tra mọi model Lightning đều gọi load_from_checkpoint khi có --ckpt_path."""
+        specs = [
+            ("solar", "baselines.SOLAR_DualMamba.models", "SOLAR_DualMamba_LA"),
+            ("solar_v1", "baselines.SOLAR_DualMamba.models", "SOLAR_DualMamba_LA"),
+            ("solar_v2f", "baselines.SOLAR_DualMamba.models", "SOLAR_DualMamba_LA"),
+            ("learn", "baselines.LEARN.models", "LEARN_LA"),
+            ("regformer", "baselines.RegFormer.models", "RegFormer_LA"),
+            ("dudotrans", "baselines.DuDoTrans.models", "DuDoTrans_LA"),
+            ("mamba", "baselines.LEARN_Mamba.models", "LEARN_Mamba_LA"),
+            ("longformer", "baselines.LEARN_Longformer.models", "LEARN_Longformer_LA"),
+            ("longnet", "baselines.LEARN_LongNet.models", "LEARN_LongNet_LA"),
+        ]
+        with tempfile.NamedTemporaryFile(suffix=".ckpt", delete=False) as tmp_ckpt:
+            tmp_ckpt_path = tmp_ckpt.name
+
+        try:
+            for model_key, mod_name, cls_name in specs:
+                with self.subTest(model=model_key):
+                    mock_model = MagicMock()
+                    mock_model.to.return_value = mock_model
+                    mock_model.eval.return_value = mock_model
+                    mock_model.hparams = {"n_iterations": 8}
+
+                    mock_mod = types.ModuleType(mod_name)
+                    mock_cls = MagicMock()
+                    mock_cls.load_from_checkpoint.return_value = mock_model
+                    setattr(mock_mod, cls_name, mock_cls)
+
+                    args = parse_args(["--model", model_key, "--ckpt_path", tmp_ckpt_path])
+                    with patch.dict(sys.modules, {mod_name: mock_mod}):
+                        loaded = load_model(args, device="cpu")
+                    self.assertIs(loaded, mock_model)
+                    mock_cls.load_from_checkpoint.assert_called_once_with(
+                        tmp_ckpt_path,
+                        map_location="cpu",
+                    )
+        finally:
+            if os.path.exists(tmp_ckpt_path):
+                os.remove(tmp_ckpt_path)
+
+    def test_load_model_directory_picks_best_val_psnr_and_excludes_last_ckpt(self):
+        """[T4.4] Khi --ckpt_path là thư mục, phải dùng find_best_val_checkpoint (loại trừ last.ckpt)."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for fname in [
+                "last.ckpt",
+                "solar-epoch=09-val_psnr=9.5000.ckpt",
+                "solar-epoch=01-val_psnr=31.4500.ckpt",
+                "solar-epoch=02-val_psnr=25.0000.ckpt",
+            ]:
+                open(os.path.join(tmpdir, fname), "w").close()
+
+            expected_best = os.path.join(tmpdir, "solar-epoch=01-val_psnr=31.4500.ckpt")
+            mock_model = MagicMock()
+            mock_model.to.return_value = mock_model
+            mock_model.eval.return_value = mock_model
+            mock_model.hparams = {"n_iterations": 8, "untie_regularizer": False, "scan_impl": "python"}
+
+            mock_solar_module = types.ModuleType("baselines.SOLAR_DualMamba.models")
+            mock_solar_cls = MagicMock()
+            mock_solar_cls.load_from_checkpoint.return_value = mock_model
+            mock_solar_module.SOLAR_DualMamba_LA = mock_solar_cls
+
+            args = parse_args(["--model", "solar_v1", "--ckpt_path", tmpdir])
+            with patch.dict(sys.modules, {"baselines.SOLAR_DualMamba.models": mock_solar_module}):
+                load_model(args, device="cpu")
+            mock_solar_cls.load_from_checkpoint.assert_called_once_with(
+                expected_best,
+                map_location="cpu",
+            )
+
+    def test_load_model_missing_or_last_only_ckpt_raises(self):
+        """[T4.4] Thiếu file ckpt hoặc thư mục chỉ có last.ckpt phải báo FileNotFoundError (NO fallback)."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            open(os.path.join(tmpdir, "last.ckpt"), "w").close()
+            args_dir = parse_args(["--model", "learn", "--ckpt_path", tmpdir])
+            with self.assertRaises(FileNotFoundError):
+                load_model(args_dir, device="cpu")
+
+        args_missing = parse_args(["--model", "learn", "--ckpt_path", "/tmp/nonexistent_t4_ckpt_12345.ckpt"])
+        with self.assertRaises(FileNotFoundError):
+            load_model(args_missing, device="cpu")
+
+    def test_load_fbp_uses_radon_transform_fbp_op(self):
+        """[T4.4] Kiểm tra --model fbp dùng LEARN_LA.radon_transform -> fbp_op(sino_input)."""
+        mock_radon = MagicMock()
+        mock_fbp_op = MagicMock(return_value="fbp_recon")
+        mock_fbp_op.to.return_value = mock_fbp_op
+
+        class DummyLEARN:
+            init_called = False
+
+            def __init__(self, *args, **kwargs):
+                DummyLEARN.init_called = True
+
+            def radon_transform(self, num_view=64, start_ang=0.0, end_ang=1.0, num_detectors=512, input_size=256):
+                return mock_radon, mock_fbp_op
+
+        mock_learn_module = types.ModuleType("baselines.LEARN.models")
+        mock_learn_module.LEARN_LA = DummyLEARN
+
+        args = parse_args(["--model", "fbp", "--angle_range_deg", "90.0"])
+        with patch.dict(sys.modules, {"baselines.LEARN.models": mock_learn_module}):
+            fbp_model = load_model(args, device="cpu")
+            self.assertFalse(DummyLEARN.init_called, "FBP không được khởi tạo toàn bộ trọng số CNN của LEARN_LA")
+            out = fbp_model("dummy_fbp_input", "dummy_sino_input")
+            self.assertEqual(out, "fbp_recon")
+            mock_fbp_op.assert_called_once_with("dummy_sino_input")
 
 
 if __name__ == "__main__":

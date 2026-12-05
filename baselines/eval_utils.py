@@ -221,7 +221,19 @@ def compute_slice_metrics(pred_slice, gt_slice) -> Tuple[float, float, float]:
 
     # Đo lường định lượng PSNR và SSIM
     psnr_val = peak_signal_noise_ratio(pred_slice, gt_slice, data_range=data_range).item()
-    ssim_val = structural_similarity_index_measure(pred_slice, gt_slice, data_range=data_range).item()
+    # [2026-12-05 SSIM-FP64-FIX] Tính SSIM bằng float64 để vô hiệu hóa hoàn toàn phép nhân tích chập TF32:
+    # trên GPU Hopper H200 / Ampere+, mặc định cudnn.allow_tf32=True làm conv2d Gaussian 11x11 trong SSIM
+    # cắt cụt mantissa còn ~10 bit, gây sai số cho hiệu E[x^2] - E[x]^2 trên vùng CT phẳng (lệch tới ~0.035).
+    # Ép sang float64 giúp bỏ qua TF32 bất kể cờ CUDA, trong khi vẫn giữ nguyên PSNR và RMSE ở dtype gốc.
+    pred_f64 = pred_slice.double()
+    gt_f64 = gt_slice.double()
+    gt_min_f64 = gt_f64.amin()
+    gt_max_f64 = gt_f64.amax()
+    if torch.isclose(gt_max_f64, gt_min_f64):
+        data_range_f64 = (gt_min_f64, gt_min_f64 + torch.tensor(1e-8, device=gt_f64.device, dtype=torch.float64))
+    else:
+        data_range_f64 = (gt_min_f64, gt_max_f64)
+    ssim_val = structural_similarity_index_measure(pred_f64, gt_f64, data_range=data_range_f64).item()
     # Đo lường RMSE
     rmse_val = torch.sqrt(torch.mean((pred_slice - gt_slice) ** 2)).item()
 

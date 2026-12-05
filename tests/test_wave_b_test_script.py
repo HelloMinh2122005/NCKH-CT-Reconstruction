@@ -155,8 +155,11 @@ class TestWaveBTestScriptContract(unittest.TestCase):
 
         # [2026-11-20 T1.6] Cho phép báo cáo tại reports/hpc-uit-55p hoặc reports/
         # [2026-11-21 P6] Cho phép báo cáo tại reports/hpc-uit-55p với ${ANGLE}
+        # [2026-12-05 SSIM-FP64-FIX] Chấp nhận hậu tố ${CSV_SUFFIX} mặc định _ssimfp64 để bảo toàn CSV cũ
+        self.assertIn('CSV_SUFFIX="${CSV_SUFFIX:-_ssimfp64}"', content)
         self.assertTrue(
-            "reports/hpc-uit-55p/wave_b_ablation_${ANGLE}_per_slice_results.csv" in content
+            "reports/hpc-uit-55p/wave_b_ablation_${ANGLE}_per_slice_results${CSV_SUFFIX}.csv" in content
+            or "reports/hpc-uit-55p/wave_b_ablation_${ANGLE}_per_slice_results.csv" in content
             or "reports/hpc-uit-55p/wave_b_ablation_per_slice_results.csv" in content
             or "reports/wave_b_ablation_per_slice_results.csv" in content,
             "Đường dẫn kết quả CSV phải nằm trong reports/hpc-uit-55p hoặc reports/"

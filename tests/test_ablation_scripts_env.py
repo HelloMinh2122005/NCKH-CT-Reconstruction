@@ -72,8 +72,10 @@ class TestAblationScriptsEnv(unittest.TestCase):
         self.assertNotEqual(angle_pos, -1, "Không tìm thấy định nghĩa ANGLE")
         self.assertNotEqual(csv_pos, -1, "Không tìm thấy định nghĩa CSV_OUTPUT")
         self.assertGreater(csv_pos, angle_pos, "P6: CSV_OUTPUT phải được định nghĩa SAU dòng gán ANGLE")
+        # [2026-12-05 SSIM-FP64-FIX] Kiểm tra hậu tố mặc định _ssimfp64 trên CSV_OUTPUT
+        self.assertIn('CSV_SUFFIX="${CSV_SUFFIX:-_ssimfp64}"', content)
         self.assertIn(
-            'CSV_OUTPUT="$REPO/reports/hpc-uit-55p/wave_b_ablation_${ANGLE}_per_slice_results.csv"',
+            'CSV_OUTPUT="$REPO/reports/hpc-uit-55p/wave_b_ablation_${ANGLE}_per_slice_results${CSV_SUFFIX}.csv"',
             content,
             "P6: CSV_OUTPUT phải chứa ${ANGLE} để tránh ghi đè giữa 90° và 120°"
         )

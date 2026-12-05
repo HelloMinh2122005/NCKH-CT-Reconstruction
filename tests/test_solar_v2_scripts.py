@@ -278,7 +278,9 @@ class TestSolarV2Scripts(unittest.TestCase):
         # Sau V2.9 (gate-selection.md), mặc định chạy v2F khi nộp sbatch trần không tham số
         self.assertIn('SOLAR_VARIANT="${SOLAR_VARIANT:-${1:-v2F}}"', c)
         self.assertIn('INCLUDE_LEARN_RERUN="${INCLUDE_LEARN_RERUN:-1}"', c)
-        self.assertIn("reports/hpc-uit-55p/solar_v2_test_per_slice_results.csv", c)
+        # [2026-12-05 SSIM-FP64-FIX] Kiểm tra hậu tố mặc định _ssimfp64 để bảo toàn CSV cũ (TF32)
+        self.assertIn('CSV_SUFFIX="${CSV_SUFFIX:-_ssimfp64}"', c)
+        self.assertIn("reports/hpc-uit-55p/solar_v2_test_per_slice_results${CSV_SUFFIX}.csv", c)
         self.assertEqual(_extract_bash_array(c, "TEST_PATIENTS"), ["L058", "L064", "L094", "L107"])
         self.assertIn("saved_models_55p/SOLAR_DualMamba_${SOLAR_VARIANT}_${ANGLE}", c)
         self.assertIn("saved_models_55p/LEARN_90_rerun", c)

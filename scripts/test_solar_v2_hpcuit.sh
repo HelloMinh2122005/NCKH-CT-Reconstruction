@@ -10,6 +10,7 @@
 #     INCLUDE_LEARN_RERUN = 1 (mặc định: kèm đánh giá saved_models_55p/LEARN_90_rerun tại 90°), hoặc 0 để bỏ qua
 #     SCAN_IMPL           = để trống mặc định (dùng hparams trong checkpoint), hoặc đặt python/cuda để ghi đè
 #   Ghi vào CSV RIÊNG: reports/hpc-uit-55p/solar_v2_test_per_slice_results.csv (không bao giờ ghi đè CSV v1).
+#   [2026-12-05 SSIM-FP64-FIX] Mặc định gắn hậu tố CSV_SUFFIX=_ssimfp64 -> solar_v2_test_per_slice_results_ssimfp64.csv để bảo toàn bản CSV TF32 cũ.
 # Partition normal (gpu:2g.35gb:1, 8 CPU, 16GB RAM, Time: 02:00:00).
 # ==============================================================================
 #SBATCH --job-name=test_solar_v2_hpcuit
@@ -81,8 +82,12 @@ fi
 
 # 4 bệnh nhân kiểm thử độc lập đóng băng theo split.md (757 lát cắt)
 TEST_PATIENTS=("L058" "L064" "L094" "L107")
-CSV_OUTPUT="$REPO/reports/hpc-uit-55p/solar_v2_test_per_slice_results.csv"
-rm -f "$CSV_OUTPUT"
+# [2026-12-05 SSIM-FP64-FIX] Gắn hậu tố mặc định _ssimfp64; chỉ xóa tệp đích khi CSV_SUFFIX khác rỗng (không xóa CSV gốc cũ)
+CSV_SUFFIX="${CSV_SUFFIX:-_ssimfp64}"
+CSV_OUTPUT="$REPO/reports/hpc-uit-55p/solar_v2_test_per_slice_results${CSV_SUFFIX}.csv"
+if [ -n "$CSV_SUFFIX" ]; then
+    rm -f "$CSV_OUTPUT"
+fi
 
 echo "[INFO] SOLAR_VARIANT: $SOLAR_VARIANT | INCLUDE_LEARN_RERUN: $INCLUDE_LEARN_RERUN"
 echo "[INFO] Danh sách test patients: ${TEST_PATIENTS[*]}"

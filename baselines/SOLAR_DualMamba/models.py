@@ -55,8 +55,13 @@ class AngularSinogramMambaBlock(nn.Module):
         d_state: int = 16,
         d_conv: int = 4,
         expand: int = 2,
+        scan_impl: str = "python",
     ):
         super().__init__()
+        # [v2 fastscan] Cờ chọn bộ quét: 'python' (vòng lặp v1, mặc định) hoặc 'cuda' (nhân selective_scan_fn)
+        if scan_impl not in ("python", "cuda"):
+            raise ValueError(f"scan_impl phải là 'python' hoặc 'cuda', nhận được: {scan_impl!r}")
+        self.scan_impl = scan_impl  # Chuỗi cờ; không thêm tham số học nên checkpoint v1 nạp được với cả hai giá trị
         self.in_channels = in_channels
         self.num_detectors = num_detectors
         self.d_state = d_state
@@ -138,6 +143,23 @@ class AngularSinogramMambaBlock(nn.Module):
         delta = F.softplus(dt_proj_layer(delta_raw))  # (B_eff, V, d_inner)
 
         A = -torch.exp(A_log)  # (d_inner, d_state)
+
+        if self.scan_impl == "cuda":
+            # [v2 fastscan] Nhánh nhân CUDA selective scan (mamba_ssm): cùng công thức truy hồi với vòng lặp Python
+            if selective_scan_fn is None:
+                # Dừng ngay, tuyệt đối không fallback âm thầm về vòng lặp Python (NO fallback)
+                raise RuntimeError("scan_impl='cuda' nhưng mamba_ssm.selective_scan_fn không khả dụng")
+            # Nhân CUDA yêu cầu bố cục (batch, kênh, độ dài chuỗi) và bộ nhớ liên tục (contiguous)
+            u_k = x_act.transpose(1, 2).contiguous()        # (B_eff, d_inner, V)
+            dt_k = delta.transpose(1, 2).contiguous()       # (B_eff, d_inner, V)
+            B_k = B_mat.transpose(1, 2).contiguous()        # (B_eff, d_state, V)
+            C_k = C_mat.transpose(1, 2).contiguous()        # (B_eff, d_state, V)
+            # delta đã qua softplus và cổng SiLU áp dụng bên ngoài => delta_softplus=False, z=None, delta_bias=None
+            y_k = selective_scan_fn(
+                u_k, dt_k, A.contiguous(), B_k, C_k,
+                D=D_param.float(), z=None, delta_bias=None, delta_softplus=False,
+            )                                               # (B_eff, d_inner, V)
+            return y_k.transpose(1, 2)                      # (B_eff, V, d_inner)
 
         # Quét trạng thái tuần tự dọc theo V (Vectorized Scan)
         # Khởi tạo trạng thái ẩn h: (B_eff, d_inner, d_state)
@@ -260,7 +282,7 @@ class SinogramMambaRestorationNet(nn.Module):
     Đầu vào: Sinogram góc giới hạn thô y (B, 1, 64, 512).
     Đầu ra: Sinogram đã được chữa lành và bù đắp dải góc (B, 1, 64, 512).
     """
-    def __init__(self, in_channels: int = 1, feature_dim: int = 48, num_blocks: int = 2, ablate: str = "none"):
+    def __init__(self, in_channels: int = 1, feature_dim: int = 48, num_blocks: int = 2, ablate: str = "none", scan_impl: str = "python"):
         super().__init__()
         self.shallow_conv = nn.Sequential(
             nn.Conv2d(in_channels, feature_dim, kernel_size=3, padding=1),
@@ -274,7 +296,7 @@ class SinogramMambaRestorationNet(nn.Module):
             ])
         else:
             self.mamba_blocks = nn.ModuleList([
-                AngularSinogramMambaBlock(in_channels=feature_dim)
+                AngularSinogramMambaBlock(in_channels=feature_dim, scan_impl=scan_impl)  # [v2] truyền cờ bộ quét
                 for _ in range(num_blocks)
             ])
         self.out_conv = nn.Conv2d(feature_dim, in_channels, kernel_size=3, padding=1)
@@ -302,9 +324,21 @@ class SafeCGSolver(nn.Module):
     Bảo đảm tính đối xứng xác định dương nghiêm ngặt (Strictly SPD) qua Softplus μ_t > 0,
     triệt tiêu hoàn toàn hiện tượng dao động Zigzag và loại bỏ 100% lỗi số học NaN.
     """
-    def __init__(self, cg_iters: int = 4):
+    # [2026-11-30] Ghi chú bổ sung (không thay docstring trên): toán tử Hessian thực dùng ở đây là
+    # lambda*FBP(A(.)) + mu*I với FBP = Ram-Lak*sqrt(2), KHÔNG phải A^T A; tính đối xứng xác định dương chỉ đúng
+    # khi cặp chiếu/ngược khớp nhau (astra_cuda không đảm bảo). "Không NaN" là quan sát thực nghiệm, không phải bảo đảm.
+    # Bộ chặn độ cong (curv_guard) là biện pháp an toàn; kết quả đo T-F3 quyết định cách mô tả trong luận văn.
+    def __init__(self, cg_iters: int = 4, curv_guard: bool = False, guard_eta: float = 0.5):
         super().__init__()
         self.cg_iters = cg_iters
+        # [v2 hygiene] Bộ chặn độ cong: kappa = max(p^T H p, eta*mu*||p||^2) (mặc định tắt = v1)
+        self.curv_guard = curv_guard
+        self.guard_eta = guard_eta
+        # Bộ đếm số lần bộ chặn kích hoạt / số phép kiểm tra (theo mẫu x vòng CG), tách chế độ train và eval
+        self.guard_hits = 0
+        self.guard_checks = 0
+        self.guard_hits_eval = 0
+        self.guard_checks_eval = 0
 
     def forward(
         self,
@@ -327,6 +361,19 @@ class SafeCGSolver(nn.Module):
         for _ in range(self.cg_iters):
             Ap = hessian_matvec(p)
             pAp = torch.sum(p * Ap, dim=(1, 2, 3), keepdim=True)
+            if self.curv_guard:
+                # [v2 hygiene] Chặn dưới độ cong để alpha luôn dương và hữu hạn: kappa = max(pAp, eta*mu*||p||^2)
+                pp = torch.sum(p * p, dim=(1, 2, 3), keepdim=True)   # ||p||^2: (B, 1, 1, 1)
+                floor = self.guard_eta * mu_t * pp                   # sàn độ cong: (B, 1, 1, 1)
+                # Với H đối xứng xác định dương, pAp >= mu*||p||^2 > eta*mu*||p||^2 nên bộ chặn không bao giờ kích hoạt
+                hits = int((pAp < floor).sum().item())               # Số mẫu bị chặn ở vòng CG này
+                if self.training:
+                    self.guard_hits += hits
+                    self.guard_checks += int(pAp.numel())
+                else:
+                    self.guard_hits_eval += hits
+                    self.guard_checks_eval += int(pAp.numel())
+                pAp = torch.maximum(pAp, floor)
             alpha = rs_old / (pAp + 1e-7)
 
             x = x + alpha * p
@@ -514,11 +561,40 @@ class SOLAR_DualMamba_LA(pl.LightningModule):
         initial_lr: float = 1e-4,
         final_lr: float = 1e-5,
         ablate: str = "none",
+        untie_regularizer: bool = False,
+        scan_impl: str = "python",
+        sino_target: str = "measured",
+        sino_loss_norm: str = "abs",
+        val_metric_range: str = "unit",
+        cg_curv_guard: bool = False,
+        cg_guard_eta: float = 0.5,
+        no_wd_on_scalars: bool = False,
     ):
         super().__init__()
         self.save_hyperparameters()
 
+        # [v2] Kiểm tra giá trị cờ ngay khi khởi tạo (không chấp nhận giá trị lạ, không fallback âm thầm)
+        if scan_impl not in ("python", "cuda"):
+            raise ValueError(f"scan_impl phải là 'python' hoặc 'cuda', nhận được: {scan_impl!r}")
+        if sino_target not in ("measured", "consistent"):
+            raise ValueError(f"sino_target phải là 'measured' hoặc 'consistent', nhận được: {sino_target!r}")
+        if sino_loss_norm not in ("abs", "rel"):
+            raise ValueError(f"sino_loss_norm phải là 'abs' hoặc 'rel', nhận được: {sino_loss_norm!r}")
+        if val_metric_range not in ("unit", "gt_minmax"):
+            raise ValueError(f"val_metric_range phải là 'unit' hoặc 'gt_minmax', nhận được: {val_metric_range!r}")
+
         self.ablate = ablate
+        # [v2] Các cờ cấu hình mới; mặc định của từng cờ tái lập đúng v1
+        self.untie_regularizer = untie_regularizer      # Tách trọng số khối điều hòa theo từng stage (False = dùng chung như v1)
+        self.scan_impl = scan_impl                      # Bộ quét Bi-Mamba: 'python' (v1) hoặc 'cuda'
+        self.sino_target = sino_target                  # Mục tiêu loss sinogram: 'measured' (v1) hoặc 'consistent' (A_256 x_gt)
+        self.sino_loss_norm = sino_loss_norm            # Chuẩn hóa loss sinogram: 'abs' (MSE, v1) hoặc 'rel' (sai số tương đối)
+        self.val_metric_range = val_metric_range        # Dải động metric val: 'unit' (data_range=1, v1) hoặc 'gt_minmax' (như test)
+        self.cg_curv_guard = cg_curv_guard              # Bộ chặn độ cong trong CG (False = v1)
+        self.cg_guard_eta = cg_guard_eta                # Hệ số eta của bộ chặn: sàn = eta*mu*||p||^2
+        self.no_wd_on_scalars = no_wd_on_scalars        # Không weight decay cho tham số vô hướng/bias/norm (False = v1)
+        # Loss sinogram gần nhất (đã detach) để job smoke in giá trị ở step 0 (kiểm tra S5)
+        self.last_loss_sino = None
         self.n_iterations = n_iterations
         self.cg_iters = cg_iters
         self.num_view = num_view
@@ -552,6 +628,7 @@ class SOLAR_DualMamba_LA(pl.LightningModule):
                 feature_dim=feature_dim,
                 num_blocks=2,
                 ablate=self.ablate,
+                scan_impl=self.scan_impl,  # [v2] Bộ quét Bi-Mamba python/cuda
             )
 
         # 2. Module Miền Ảnh: Bộ giải Newton-CG và Khối điều hòa kép Swin
@@ -559,15 +636,32 @@ class SOLAR_DualMamba_LA(pl.LightningModule):
             # Biến thể b: Dùng bước lặp gradient tường minh kiểu LEARN, không tạo bộ giải SafeCGSolver
             self.cg_solver = None
         else:
-            self.cg_solver = SafeCGSolver(cg_iters=cg_iters)
+            # [v2 hygiene] Truyền cờ chặn độ cong (mặc định False = v1)
+            self.cg_solver = SafeCGSolver(cg_iters=cg_iters, curv_guard=cg_curv_guard, guard_eta=cg_guard_eta)
 
-        self.image_regularizer = RegFormerDualBranchRegularizer(
-            in_channels=1,
-            out_channels=1,
-            feature_dim=feature_dim,
-            window_size=window_size,
-            ablate=self.ablate,
-        )
+        if self.untie_regularizer:
+            # [v2 untie] Mỗi stage t sở hữu một khối điều hòa kép độc lập: K bản sao, khởi tạo độc lập
+            self.image_regularizers = nn.ModuleList([
+                RegFormerDualBranchRegularizer(
+                    in_channels=1,
+                    out_channels=1,
+                    feature_dim=feature_dim,
+                    window_size=window_size,
+                    ablate=self.ablate,
+                )
+                for _ in range(n_iterations)
+            ])
+            # Không tạo khối dùng chung khi tách trọng số (tránh khóa 'image_regularizer.*' thừa trong state_dict)
+            self.image_regularizer = None
+        else:
+            # Giữ nguyên tên thuộc tính v1 để checkpoint cũ nạp được (state_dict key 'image_regularizer.*')
+            self.image_regularizer = RegFormerDualBranchRegularizer(
+                in_channels=1,
+                out_channels=1,
+                feature_dim=feature_dim,
+                window_size=window_size,
+                ablate=self.ablate,
+            )
 
         # Tham số bước nhảy khả học cho từng stage unrolling
         if self.ablate == "b":
@@ -624,6 +718,11 @@ class SOLAR_DualMamba_LA(pl.LightningModule):
 
         return op_layer, op_layer_fbp
 
+    def _regularizer(self, t: int) -> nn.Module:
+        """[v2 untie] Trả về khối điều hòa của stage t: (B, 1, H, W) -> (B, 1, H, W)."""
+        # Untied: khối riêng của stage t; tied (v1): một khối dùng chung cho mọi stage
+        return self.image_regularizers[t] if self.untie_regularizer else self.image_regularizer
+
     def forward(self, x_fbp: torch.Tensor, sino_measured: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         """
         Luồng tính toán Forward của SOLAR_DualMamba:
@@ -649,7 +748,7 @@ class SOLAR_DualMamba_LA(pl.LightningModule):
                 # Bước nhảy alpha_t đảm bảo dương qua hàm Softplus: alpha_t = softplus(raw_alpha[t]) + 1e-4
                 alpha_t = F.softplus(self.raw_alpha[t]) + 1e-4
                 # Gradient điều hòa tiên nghiệm miền ảnh: (B, 1, H, W)
-                grad_r = self.image_regularizer(x_t)
+                grad_r = self._regularizer(t)(x_t)  # [v2] Khối điều hòa của stage t (dùng chung nếu tied)
                 # Gradient thành phần Data Consistency: F(A(x_t) - ŷ): (B, 1, H, W)
                 dc_grad = self.backward_module(self.forward_module(x_t) - sino_restored)
                 # Cập nhật trạng thái ảnh: x_{t+1} = x_t - alpha_t * F(A(x_t) - ŷ) - grad_r
@@ -660,7 +759,7 @@ class SOLAR_DualMamba_LA(pl.LightningModule):
                 mu_t = F.softplus(self.raw_mu[t]) + 1e-4
 
                 # Tính gradient điều hòa từ khối RegFormer kép
-                grad_r = self.image_regularizer(x_t)
+                grad_r = self._regularizer(t)(x_t)  # [v2] Khối điều hòa của stage t: (B, 1, H, W)
 
                 # Vế phải b_t: sử dụng Sinogram đã được phục hồi làm mục tiêu dữ liệu
                 b_t = lambda_t * bp_restored + mu_t * x_t - grad_r
@@ -677,12 +776,81 @@ class SOLAR_DualMamba_LA(pl.LightningModule):
 
         return x_t, sino_restored
 
+    def _sino_loss(self, sino_restored: torch.Tensor, sino_tgt: torch.Tensor) -> torch.Tensor:
+        """
+        [v2 sino-t] Loss sinogram giữa ŷ và mục tiêu, cả hai (B, 1, V, D); trả về scalar.
+            abs: (1/(V*D)) ||ŷ - y*||^2 (MSE như v1)
+            rel: ||ŷ - y*||^2 / (||y*||^2 + 1e-8) theo từng mẫu, rồi lấy trung bình batch (bất biến theo thang đo)
+        """
+        if self.sino_loss_norm == "rel":
+            # Sai số tương đối theo từng mẫu: tử số và mẫu số gộp mọi chiều trừ batch: (B,)
+            num = ((sino_restored - sino_tgt) ** 2).flatten(1).sum(1)
+            den = (sino_tgt ** 2).flatten(1).sum(1) + 1e-8
+            return (num / den).mean()
+        # Chuẩn hóa tuyệt đối v1
+        return F.mse_loss(sino_restored, sino_tgt)
+
+    def _slice_metrics(self, pred: torch.Tensor, gt: torch.Tensor):
+        """
+        [v2 hygiene] PSNR và SSIM của một lát cắt: pred, gt (1, 1, H, W) -> (psnr, ssim) scalar.
+            unit: data_range = 1.0 (v1)
+            gt_minmax: data_range = (min(gt), max(gt)) kèm clamp, khớp eval_utils.compute_slice_metrics (metric của test)
+        """
+        if self.val_metric_range == "gt_minmax":
+            # Dải động theo từng lát cắt nên batch phải là 1 (nếu không min/max sẽ tính trên cả batch)
+            assert gt.shape[0] == 1, "val_metric_range='gt_minmax' yêu cầu batch_size = 1"
+            g_min, g_max = gt.amin(), gt.amax()
+            if torch.isclose(g_max, g_min):
+                # Lát GT hằng số: nới dải động thêm 1e-8 để tránh chia 0 (như eval_utils)
+                g_max = g_min + torch.tensor(1e-8, device=gt.device, dtype=gt.dtype)
+            dr = (g_min, g_max)
+        else:
+            dr = 1.0  # v1
+        psnr_val = peak_signal_noise_ratio(pred, gt, data_range=dr)
+        ssim_val = structural_similarity_index_measure(pred, gt, data_range=dr)
+        return psnr_val, ssim_val
+
+    def on_train_epoch_start(self):
+        # [v2 hygiene] Đặt lại bộ đếm bộ chặn độ cong đầu mỗi epoch huấn luyện
+        if self.cg_solver is not None and self.cg_solver.curv_guard:
+            self.cg_solver.guard_hits = 0
+            self.cg_solver.guard_checks = 0
+
+    def on_train_epoch_end(self):
+        # [v2 hygiene] Ghi log số lần bộ chặn kích hoạt trong epoch huấn luyện và tỉ lệ trên số phép kiểm tra
+        if self.cg_solver is not None and self.cg_solver.curv_guard:
+            hits, checks = self.cg_solver.guard_hits, self.cg_solver.guard_checks
+            self.log("cg_guard_hits", float(hits))
+            self.log("cg_guard_rate", float(hits) / max(checks, 1))
+
+    def on_validation_epoch_start(self):
+        # [v2 hygiene] Đặt lại bộ đếm của chế độ eval trước mỗi lượt validation
+        if self.cg_solver is not None and self.cg_solver.curv_guard:
+            self.cg_solver.guard_hits_eval = 0
+            self.cg_solver.guard_checks_eval = 0
+
+    def on_validation_epoch_end(self):
+        # [v2 hygiene] Ghi log bộ chặn ở lượt validation (để báo cáo tỉ lệ kích hoạt cả ở eval)
+        if self.cg_solver is not None and self.cg_solver.curv_guard:
+            hits, checks = self.cg_solver.guard_hits_eval, self.cg_solver.guard_checks_eval
+            self.log("val_cg_guard_hits", float(hits))
+            self.log("val_cg_guard_rate", float(hits) / max(checks, 1))
+
     def training_step(self, batch, batch_idx):
         phantom, fbp_u, sino = batch
         x_recon, sino_restored = self(fbp_u, sino)
 
         loss_img = F.mse_loss(x_recon, phantom)
-        loss_sino = F.mse_loss(sino_restored, sino)
+        if self.sino_target == "consistent":
+            with torch.no_grad():
+                # [v2 sino-t] Sinogram mục tiêu nhất quán với toán tử của mô hình: y* = A_256(x_gt): (B, 1, V, D)
+                sino_tgt = self.forward_module(phantom)
+        else:
+            # Mục tiêu v1: chính sinogram đo đạc y: (B, 1, V, D)
+            sino_tgt = sino
+        # Loss sinogram: 'abs' = MSE như v1; 'rel' = sai số tương đối theo từng mẫu (xem _sino_loss)
+        loss_sino = self._sino_loss(sino_restored, sino_tgt)
+        self.last_loss_sino = loss_sino.detach()  # Lưu để job smoke in loss_sino ở step 0 (đối chiếu eps^2 của T-F2b)
         total_loss = loss_img + self.sino_loss_weight * loss_sino
 
         self.log("train_loss", total_loss, on_step=True, on_epoch=True, prog_bar=True)
@@ -695,8 +863,8 @@ class SOLAR_DualMamba_LA(pl.LightningModule):
         x_recon, _ = self(fbp_u, sino)
 
         loss = F.mse_loss(x_recon, phantom)
-        psnr_val = peak_signal_noise_ratio(x_recon, phantom, data_range=1.0)
-        ssim_val = structural_similarity_index_measure(x_recon, phantom, data_range=1.0)
+        # [v2 hygiene] data_range=1.0 (unit, v1) hoặc (min,max) của GT từng lát (gt_minmax, như test)
+        psnr_val, ssim_val = self._slice_metrics(x_recon, phantom)
 
         self.log("val_loss", loss, prog_bar=True)
         self.log("val_psnr", psnr_val, prog_bar=True)
@@ -708,8 +876,8 @@ class SOLAR_DualMamba_LA(pl.LightningModule):
         x_recon, _ = self(fbp_u, sino)
 
         loss = F.mse_loss(x_recon, phantom)
-        psnr_val = peak_signal_noise_ratio(x_recon, phantom, data_range=1.0)
-        ssim_val = structural_similarity_index_measure(x_recon, phantom, data_range=1.0)
+        # [v2 hygiene] Cùng quy tắc dải động với validation_step để val và test dùng một metric
+        psnr_val, ssim_val = self._slice_metrics(x_recon, phantom)
         rmse_val = torch.sqrt(loss)
 
         self.log("test_loss", loss)
@@ -720,7 +888,20 @@ class SOLAR_DualMamba_LA(pl.LightningModule):
 
 
     def configure_optimizers(self):
-        optimizer = torch.optim.AdamW(self.parameters(), lr=self.initial_lr, weight_decay=1e-4)
+        if self.no_wd_on_scalars:
+            # [v2 hygiene H-c] Không phạt trọng số cho tham số vô hướng λ/μ/α, bias, norm, bảng bias vị trí tương đối
+            decay, no_decay = [], []
+            for n, p in self.named_parameters():
+                if p.ndim <= 1 or n.startswith(("raw_lambda", "raw_mu", "raw_alpha")) or "relative_position_bias_table" in n:
+                    no_decay.append(p)  # Nhóm weight_decay = 0
+                else:
+                    decay.append(p)     # Nhóm weight_decay = 1e-4
+            optimizer = torch.optim.AdamW(
+                [{"params": decay, "weight_decay": 1e-4}, {"params": no_decay, "weight_decay": 0.0}],
+                lr=self.initial_lr,
+            )
+        else:
+            optimizer = torch.optim.AdamW(self.parameters(), lr=self.initial_lr, weight_decay=1e-4)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             optimizer,
             T_max=self.trainer.max_epochs if self.trainer else 50,

@@ -148,7 +148,12 @@ def compute_slice_metrics(
     psnr_val = float(psnr_tensor.detach().cpu().item())
     
     # 3. Tính SSIM lát cắt bằng torchmetrics (cửa sổ mặc định 11x11, sigma 1.5)
-    ssim_tensor = structural_similarity_index_measure(pred, gt, data_range=data_range)
+    # [2026-12-05 SSIM-FP64-FIX] Chuyển sang float64 trước khi gọi SSIM để tránh tích chập TF32 (10-bit mantissa)
+    # trên GPU H200/Ampere+ gây sai lệch E[x^2] - E[x]^2 trên vùng mô phẳng; PSNR và RMSE giữ nguyên dtype gốc.
+    pred_f64 = pred.double()
+    gt_f64 = gt.double()
+    data_range_f64 = get_slice_data_range_torch(gt_f64)
+    ssim_tensor = structural_similarity_index_measure(pred_f64, gt_f64, data_range=data_range_f64)
     ssim_val = float(ssim_tensor.detach().cpu().item())
     
     # 4. Tính RMSE theo công thức căn bậc hai sai số toàn phương trung bình
@@ -404,7 +409,14 @@ def evaluate_fbp_for_angle(
     else:
         setting_tag += "_noise_0"
         
-    output_dir = args.output_dir if args.output_dir else os.path.join(args.output_base_dir, f"FBP_{int(angle_deg)}", "eval")
+    if args.output_dir:
+        output_dir = args.output_dir
+    elif args.output_csv:
+        # [2026-12-05 SSIM-FP64-FIX] Nếu chỉ truyền --output_csv mà không truyền --output_dir,
+        # lưu summary cùng thư mục với --output_csv để không chạm vào đường dẫn legacy saved_models/.
+        output_dir = os.path.dirname(os.path.abspath(args.output_csv))
+    else:
+        output_dir = os.path.join(args.output_base_dir, f"FBP_{int(angle_deg)}", "eval")
     os.makedirs(output_dir, exist_ok=True)
     per_slice_csv_path = args.output_csv if args.output_csv else os.path.join(output_dir, "per_slice_test.csv")
 

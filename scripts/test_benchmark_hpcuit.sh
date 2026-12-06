@@ -62,7 +62,13 @@ export TRITON_CACHE_DIR=$XDG_CACHE_HOME/triton
 # Theo split.md: L058, L064, L094, L107 (4 bệnh nhân, tổng cộng 757 lát cắt)
 TEST_PATIENTS=("L058" "L064" "L094" "L107")
 # [2026-11-20 T1.6] Tách triệt để kết quả 55 BN sang reports/hpc-uit-55p/
-CSV_OUTPUT="$REPO/reports/hpc-uit-55p/benchmark_per_slice_results.csv"
+# [2026-12-05 SSIM-FP64-FIX] Gắn hậu tố mặc định _ssimfp64 để tuyệt đối không ghi đè CSV cũ (TF32)
+CSV_SUFFIX="${CSV_SUFFIX:-_ssimfp64}"
+CSV_OUTPUT="$REPO/reports/hpc-uit-55p/benchmark_per_slice_results${CSV_SUFFIX}.csv"
+# Chỉ xóa tệp kết quả mới khi CSV_SUFFIX không rỗng (tránh xóa CSV gốc không hậu tố)
+if [ -n "$CSV_SUFFIX" ]; then
+    rm -f "$CSV_OUTPUT"
+fi
 
 echo "[INFO] Khởi động đánh giá benchmark hàng loạt trên các checkpoint Wave A sẵn có..."
 echo "[INFO] Danh sách test patients: ${TEST_PATIENTS[*]}"

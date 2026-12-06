@@ -197,8 +197,12 @@ class TestWaveCTestScriptsContract(unittest.TestCase):
 
         # Kiểm tra đường dẫn xuất CSV và dọn dẹp file CSV cũ
         # [2026-11-20 T1.6] Hỗ trợ thư mục reports/hpc-uit-55p/
+        # [2026-12-05 SSIM-FP64-FIX] Chấp nhận thêm hậu tố ${CSV_SUFFIX} mặc định _ssimfp64
+        self.assertIn('CSV_SUFFIX="${CSV_SUFFIX:-_ssimfp64}"', content)
         self.assertTrue(
-            "reports/wave_c_120_per_slice_results.csv" in content or "reports/hpc-uit-55p/wave_c_120_per_slice_results.csv" in content,
+            "reports/wave_c_120_per_slice_results.csv" in content
+            or "reports/hpc-uit-55p/wave_c_120_per_slice_results.csv" in content
+            or "reports/hpc-uit-55p/wave_c_120_per_slice_results${CSV_SUFFIX}.csv" in content,
             "Thiếu đường dẫn xuất CSV wave_c_120"
         )
         self.assertIn("rm -f", content)

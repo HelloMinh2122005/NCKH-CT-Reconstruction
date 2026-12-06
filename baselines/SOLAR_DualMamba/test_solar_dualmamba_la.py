@@ -35,6 +35,16 @@ from data.split_guards import assert_aapm_split_counts
 from baselines.SOLAR_DualMamba.models import SOLAR_DualMamba_LA
 from baselines.eval_utils import find_best_val_checkpoint, run_slice_by_slice_evaluation
 
+# Danh sách 55 bệnh nhân huấn luyện AAPM đóng băng theo split.md (dùng khi chạy --split val mà không truyền --train_patients)
+_FROZEN_AAPM_TRAIN_55 = [
+    "L004", "L006", "L012", "L014", "L019", "L024", "L027", "L030", "L033", "L035",
+    "L036", "L043", "L044", "L045", "L048", "L049", "L056", "L057", "L071", "L072",
+    "L075", "L077", "L079", "L081", "L082", "L111", "L113", "L114", "L116", "L121",
+    "L123", "L125", "L127", "L129", "L131", "L133", "L134", "L136", "L138", "L143",
+    "L144", "L145", "L147", "L148", "L150", "L154", "L160", "L163", "L166", "L170",
+    "L171", "L172", "L175", "L178", "L179",
+]
+
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Kiểm thử và đánh giá mô hình đột phá miền kép SOLAR_DualMamba trên Limited-Angle CT")
@@ -88,6 +98,32 @@ def parse_args():
         help="Số giai đoạn unrolling tối ưu bậc 2 của SOLAR (mặc định = 8 stages)"
     )
     parser.add_argument(
+        "--scan_impl",
+        type=str,
+        choices=["python", "cuda"],
+        default=None,
+        help="[v2 fastscan] Ghi đè bộ quét Bi-Mamba khi nạp checkpoint (chỉ áp dụng khi truyền cờ; trọng số không đổi)"
+    )
+    parser.add_argument(
+        "--split",
+        type=str,
+        choices=["test", "val"],
+        default="test",
+        help="Phân chia dữ liệu cần đánh giá: 'test' (4 bệnh nhân, mặc định) hoặc 'val' (L110, rescore theo metrics-decision.md)"
+    )
+    parser.add_argument(
+        "--val_patients",
+        nargs="+",
+        default=["L110"],
+        help="Mã bệnh nhân kiểm định khi --split val (mặc định: L110 theo split.md)"
+    )
+    parser.add_argument(
+        "--train_patients",
+        nargs="+",
+        default=None,
+        help="Danh sách bệnh nhân train truyền vào dm.setup('fit') khi --split val (mặc định dùng 55 BN chuẩn AAPM)"
+    )
+    parser.add_argument(
         "--allow_custom_split",
         action="store_true",
         default=False,
@@ -131,12 +167,15 @@ def main():
     print("🔍 ĐÁNH GIÁ MÔ HÌNH ĐỘT PHÁ MIỀN KÉP: SOLAR_DualMamba (Sinogram Bi-Mamba + Newton-CG Swin)")
     print(f"- Tệp checkpoint: {ckpt_path}")
     print(f"- Tập dữ liệu: {args.dataset_type.upper()} | Dải góc: {angle_range_deg}° (Views: {args.num_view})")
-    print(f"- Bệnh nhân kiểm thử: {args.test_patients}")
+    if args.split == "val":
+        print(f"- Phân chia đánh giá: VAL ({args.val_patients})")
+    else:
+        print(f"- Bệnh nhân kiểm thử: {args.test_patients}")
     if args.output_csv:
         print(f"- File CSV xuất kết quả per-slice: {args.output_csv}")
     print("=" * 80)
 
-    dm = get_datamodule(
+    dm_kwargs = dict(
         dataset_type=args.dataset_type,
         dicom_dir=args.dicom_dir,
         cache_dir=args.cache_dir,
@@ -153,10 +192,27 @@ def main():
         num_workers=args.num_workers,
         test_patients=args.test_patients,
     )
-    # Kiểm tra nghiêm ngặt số lượng lát cắt tập kiểm thử AAPM (757 lát) ngay sau setup("test") (T0.6)
-    dm.setup("test")
-    if args.dataset_type.lower() == "aapm":
-        assert_aapm_split_counts(dm, "test", allow_custom_split=args.allow_custom_split)
+    if args.split == "val":
+        # Khi đánh giá L110 trên tập val qua dm.setup('fit'), truyền 55 BN train chuẩn nếu không chỉ định
+        train_patients = args.train_patients
+        if train_patients is None and args.dataset_type.lower() == "aapm":
+            train_patients = list(_FROZEN_AAPM_TRAIN_55)
+        dm_kwargs["train_patients"] = train_patients
+        dm_kwargs["val_patients"] = args.val_patients
+
+    dm = get_datamodule(**dm_kwargs)
+    if args.split == "val":
+        # Kiểm tra nghiêm ngặt số lát cắt AAPM (8218 train / 133 val L110) ngay sau setup("fit")
+        dm.setup("fit")
+        if args.dataset_type.lower() == "aapm":
+            assert_aapm_split_counts(dm, "fit", allow_custom_split=args.allow_custom_split)
+            if not args.allow_custom_split and len(dm.val_dataset) != 133:
+                raise AssertionError(f"Kỳ vọng đúng 133 lát cắt val L110, thực tế: {len(dm.val_dataset)}")
+    else:
+        # Kiểm tra nghiêm ngặt số lượng lát cắt tập kiểm thử AAPM (757 lát) ngay sau setup("test") (T0.6)
+        dm.setup("test")
+        if args.dataset_type.lower() == "aapm":
+            assert_aapm_split_counts(dm, "test", allow_custom_split=args.allow_custom_split)
 
     # Thiết lập tham số truyền vào load_from_checkpoint
     load_kwargs = {
@@ -172,6 +228,9 @@ def main():
     # Chỉ truyền n_iterations khi người dùng truyền cờ --n_iterations trên dòng lệnh
     if any(arg == "--n_iterations" or arg.startswith("--n_iterations=") for arg in sys.argv):
         load_kwargs["n_iterations"] = args.n_iterations
+    # [v2] Chỉ ghi đè scan_impl khi người dùng truyền cờ; trọng số không đổi nên checkpoint v1 nạp được với cả hai giá trị
+    if args.scan_impl is not None:
+        load_kwargs["scan_impl"] = args.scan_impl
 
     model = SOLAR_DualMamba_LA.load_from_checkpoint(
         ckpt_path,
@@ -181,7 +240,7 @@ def main():
 
     # Thực hiện đánh giá chi tiết theo từng lát cắt và xuất CSV nếu có yêu cầu
     if args.output_csv:
-        run_slice_by_slice_evaluation(
+        eval_kwargs = dict(
             model=model,
             datamodule=dm,
             method_name=args.method,
@@ -191,15 +250,23 @@ def main():
             dataset_type=args.dataset_type,
             allow_custom_split=args.allow_custom_split,
         )
+        if args.split != "test":
+            eval_kwargs["split"] = args.split
+        run_slice_by_slice_evaluation(**eval_kwargs)
     else:
         trainer = pl.Trainer(
             accelerator="gpu" if torch.cuda.is_available() else "cpu",
             devices=1,
             logger=False,
         )
-        test_results = trainer.test(model, datamodule=dm)
-        print("\n📊 KẾT QUẢ ĐÁNH GIÁ ĐỊNH LƯỢNG (SOLAR_DualMamba):")
-        print(test_results)
+        if args.split == "val":
+            val_results = trainer.validate(model, datamodule=dm)
+            print("\n📊 KẾT QUẢ ĐÁNH GIÁ VALIDATION (SOLAR_DualMamba):")
+            print(val_results)
+        else:
+            test_results = trainer.test(model, datamodule=dm)
+            print("\n📊 KẾT QUẢ ĐÁNH GIÁ ĐỊNH LƯỢNG (SOLAR_DualMamba):")
+            print(test_results)
 
 
 if __name__ == "__main__":

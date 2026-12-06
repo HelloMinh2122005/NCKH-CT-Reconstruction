@@ -221,7 +221,19 @@ def compute_slice_metrics(pred_slice, gt_slice) -> Tuple[float, float, float]:
 
     # Đo lường định lượng PSNR và SSIM
     psnr_val = peak_signal_noise_ratio(pred_slice, gt_slice, data_range=data_range).item()
-    ssim_val = structural_similarity_index_measure(pred_slice, gt_slice, data_range=data_range).item()
+    # [2026-12-05 SSIM-FP64-FIX] Tính SSIM bằng float64 để vô hiệu hóa hoàn toàn phép nhân tích chập TF32:
+    # trên GPU Hopper H200 / Ampere+, mặc định cudnn.allow_tf32=True làm conv2d Gaussian 11x11 trong SSIM
+    # cắt cụt mantissa còn ~10 bit, gây sai số cho hiệu E[x^2] - E[x]^2 trên vùng CT phẳng (lệch tới ~0.035).
+    # Ép sang float64 giúp bỏ qua TF32 bất kể cờ CUDA, trong khi vẫn giữ nguyên PSNR và RMSE ở dtype gốc.
+    pred_f64 = pred_slice.double()
+    gt_f64 = gt_slice.double()
+    gt_min_f64 = gt_f64.amin()
+    gt_max_f64 = gt_f64.amax()
+    if torch.isclose(gt_max_f64, gt_min_f64):
+        data_range_f64 = (gt_min_f64, gt_min_f64 + torch.tensor(1e-8, device=gt_f64.device, dtype=torch.float64))
+    else:
+        data_range_f64 = (gt_min_f64, gt_max_f64)
+    ssim_val = structural_similarity_index_measure(pred_f64, gt_f64, data_range=data_range_f64).item()
     # Đo lường RMSE
     rmse_val = torch.sqrt(torch.mean((pred_slice - gt_slice) ** 2)).item()
 
@@ -238,6 +250,7 @@ def run_slice_by_slice_evaluation(
     device: Optional[str] = None,
     dataset_type: str = "aapm",
     allow_custom_split: bool = False,
+    split: str = "test",
 ) -> dict:
     """
     Thực hiện đánh giá toàn diện mô hình trên tập kiểm thử (Test Cohort) theo từng lát cắt.
@@ -257,12 +270,16 @@ def run_slice_by_slice_evaluation(
         output_csv: Đường dẫn tệp CSV lưu kết quả theo lát cắt.
         job_id: Mã định danh Slurm Job (mặc định: 'local').
         device: Thiết bị tính toán ('cuda' hoặc 'cpu').
+        split: Phân chia cần đánh giá ('test' mặc định như v1, hoặc 'val' cho L110 rescore).
         
     Returns:
         Dictionary chứa bảng thống kê tổng hợp kết quả.
     """
     import numpy as np
     import torch
+
+    if split not in ("test", "val"):
+        raise ValueError(f"split phải là 'test' hoặc 'val', nhận được: {split!r}")
 
     if device is None:
         device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -271,17 +288,27 @@ def run_slice_by_slice_evaluation(
     model.eval()
 
     # Thiết lập tập kiểm thử và bật cờ trả về đường dẫn tệp
-    datamodule.setup("test")
-    # Kiểm tra nghiêm ngặt số lượng lát cắt tập kiểm thử AAPM (757 lát) theo split.md (T0.6)
-    if (dataset_type or "aapm").lower() == "aapm":
-        assert_aapm_split_counts(datamodule, "test", allow_custom_split=allow_custom_split)
-    test_dataset = getattr(datamodule, "test_dataset", None)
-    if test_dataset is not None:
-        test_dataset.return_path = True
+    if split == "val":
+        # Đánh giá trên tập kiểm định L110 (setup('fit') + val_dataloader) với cùng chuẩn metrics-decision.md
+        datamodule.setup("fit")
+        if (dataset_type or "aapm").lower() == "aapm":
+            assert_aapm_split_counts(datamodule, "fit", allow_custom_split=allow_custom_split)
+        eval_dataset = getattr(datamodule, "val_dataset", None)
+        if eval_dataset is not None:
+            eval_dataset.return_path = True
+        eval_loader = datamodule.val_dataloader()
+    else:
+        datamodule.setup("test")
+        # Kiểm tra nghiêm ngặt số lượng lát cắt tập kiểm thử AAPM (757 lát) theo split.md (T0.6)
+        if (dataset_type or "aapm").lower() == "aapm":
+            assert_aapm_split_counts(datamodule, "test", allow_custom_split=allow_custom_split)
+        eval_dataset = getattr(datamodule, "test_dataset", None)
+        if eval_dataset is not None:
+            eval_dataset.return_path = True
+        eval_loader = datamodule.test_dataloader()
 
-    test_loader = datamodule.test_dataloader()
-    total_slices = len(test_dataset) if test_dataset is not None else len(test_loader)
-    print(f"🔍 Bắt đầu đánh giá {method_name} (Góc {angle_deg:.1f}°) trên {total_slices} lát cắt...")
+    total_slices = len(eval_dataset) if eval_dataset is not None else len(eval_loader)
+    print(f"🔍 Bắt đầu đánh giá {method_name} (Góc {angle_deg:.1f}°, split={split}) trên {total_slices} lát cắt...")
 
     csv_file = None
     if output_csv:
@@ -296,7 +323,7 @@ def run_slice_by_slice_evaluation(
 
     slice_counter = 0
     with torch.no_grad():
-        for batch_idx, batch in enumerate(test_loader):
+        for batch_idx, batch in enumerate(eval_loader):
             # Xử lý linh hoạt cấu trúc batch (có hoặc không có đường dẫn file)
             if len(batch) == 4 and isinstance(batch[0], (list, tuple)):
                 paths, phantom, fbp_u, sino = batch

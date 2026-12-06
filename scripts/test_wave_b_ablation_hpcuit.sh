@@ -76,7 +76,12 @@ VARIANTS="${2:-${VARIANTS:-a b c d}}"
 
 # [2026-11-20 T1.6] Tách triệt để kết quả 55 BN sang reports/hpc-uit-55p/
 # [2026-11-21 T1.11 P6] Phân tách CSV theo ANGLE để tránh ghi đè giữa 90° và 120°
-CSV_OUTPUT="$REPO/reports/hpc-uit-55p/wave_b_ablation_${ANGLE}_per_slice_results.csv"
+# [2026-12-05 SSIM-FP64-FIX] Gắn hậu tố mặc định _ssimfp64 để bảo toàn CSV cũ; chỉ xóa $CSV_OUTPUT khi CSV_SUFFIX khác rỗng
+CSV_SUFFIX="${CSV_SUFFIX:-_ssimfp64}"
+CSV_OUTPUT="$REPO/reports/hpc-uit-55p/wave_b_ablation_${ANGLE}_per_slice_results${CSV_SUFFIX}.csv"
+if [ -n "$CSV_SUFFIX" ]; then
+    rm -f "$CSV_OUTPUT"
+fi
 
 echo "[INFO] Khởi động đánh giá hàng loạt 4 biến thể ablation Wave B trên LA-90°..."
 echo "[INFO] Cấu hình: LA-${ANGLE}°, danh sách biến thể: ${VARIANTS}"

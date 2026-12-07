@@ -251,6 +251,7 @@ def run_slice_by_slice_evaluation(
     dataset_type: str = "aapm",
     allow_custom_split: bool = False,
     split: str = "test",
+    cohort: str = "aapm",
 ) -> dict:
     """
     Thực hiện đánh giá toàn diện mô hình trên tập kiểm thử (Test Cohort) theo từng lát cắt.
@@ -271,6 +272,7 @@ def run_slice_by_slice_evaluation(
         job_id: Mã định danh Slurm Job (mặc định: 'local').
         device: Thiết bị tính toán ('cuda' hoặc 'cpu').
         split: Phân chia cần đánh giá ('test' mặc định như v1, hoặc 'val' cho L110 rescore).
+        cohort: Tên cohort AAPM ('aapm' mặc định 4 BN/757 lát, hoặc 'aapm_ext' 40 BN/5935 lát).
         
     Returns:
         Dictionary chứa bảng thống kê tổng hợp kết quả.
@@ -292,7 +294,7 @@ def run_slice_by_slice_evaluation(
         # Đánh giá trên tập kiểm định L110 (setup('fit') + val_dataloader) với cùng chuẩn metrics-decision.md
         datamodule.setup("fit")
         if (dataset_type or "aapm").lower() == "aapm":
-            assert_aapm_split_counts(datamodule, "fit", allow_custom_split=allow_custom_split)
+            assert_aapm_split_counts(datamodule, "fit", allow_custom_split=allow_custom_split, cohort=cohort)
         eval_dataset = getattr(datamodule, "val_dataset", None)
         if eval_dataset is not None:
             eval_dataset.return_path = True
@@ -301,7 +303,7 @@ def run_slice_by_slice_evaluation(
         datamodule.setup("test")
         # Kiểm tra nghiêm ngặt số lượng lát cắt tập kiểm thử AAPM (757 lát) theo split.md (T0.6)
         if (dataset_type or "aapm").lower() == "aapm":
-            assert_aapm_split_counts(datamodule, "test", allow_custom_split=allow_custom_split)
+            assert_aapm_split_counts(datamodule, "test", allow_custom_split=allow_custom_split, cohort=cohort)
         eval_dataset = getattr(datamodule, "test_dataset", None)
         if eval_dataset is not None:
             eval_dataset.return_path = True

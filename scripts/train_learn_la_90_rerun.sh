@@ -77,12 +77,26 @@ ANGLE="90"
 ANGLE_DEG="${ANGLE}.0"
 # Tham số hóa số epoch: mặc định 30 khớp hpc-uit:92482 (có thể ghi đè qua MAX_EPOCHS)
 MAX_EPOCHS="${MAX_EPOCHS:-30}"
+# [2026-12-07 B1] Tham số hóa hạt giống ngẫu nhiên (mặc định 42; chỉ cho phép 42, 43, 44)
+SEED="${SEED:-42}"
+case "$SEED" in
+    42|43|44) ;;
+    *)
+        echo "[ERROR] Giá trị SEED='$SEED' không hợp lệ (chỉ chấp nhận 42, 43 hoặc 44)." >&2
+        exit 1
+        ;;
+esac
 echo "[INFO] Cấu hình góc quét: ${ANGLE_DEG}° (Views: 64)"
-echo "[INFO] MAX_EPOCHS: $MAX_EPOCHS"
+echo "[INFO] MAX_EPOCHS: $MAX_EPOCHS | SEED: $SEED"
 
 # [T1.6] Lưu riêng vào saved_models_55p/LEARN_90_rerun để không ghi đè LEARN_90 (hpc-uit:92482)
 OUTPUT_DIR="$REPO/saved_models_55p/LEARN_90_rerun"
 LOG_DIR="$REPO/lightning_logs/LEARN_90_rerun"
+# [2026-12-07 B1] Khi SEED != 42 (43 hoặc 44), gắn hậu tố _seed${SEED} để cô lập checkpoint và log
+if [ "$SEED" != "42" ]; then
+    OUTPUT_DIR="${OUTPUT_DIR}_seed${SEED}"
+    LOG_DIR="${LOG_DIR}_seed${SEED}"
+fi
 mkdir -p "$OUTPUT_DIR" "$LOG_DIR"
 
 # ================= PHÂN CHIA BỆNH NHÂN (SPLIT.MD) =================
@@ -106,15 +120,28 @@ echo "[INFO] Phân chia cố định: Train=${#TRAIN_PATIENTS[@]} BN, Val=${#VAL
 # ================= CƠ CHẾ BẢO VỆ CHECKPOINT (T1.6) =================
 # [2026-11-20 T1.6] Tách triệt để Checkpoint 55 BN: Không tự động resume đè trong saved_models_55p.
 # Nếu thư mục đích $OUTPUT_DIR đã tồn tại và chứa bất kỳ tệp .ckpt nào, dừng ngay để bảo vệ checkpoint.
-if [ -d "$OUTPUT_DIR" ] && find "$OUTPUT_DIR" -name "*.ckpt" 2>/dev/null | grep -q .; then
-    echo "[ERROR] Thư mục đích $OUTPUT_DIR đã tồn tại và chứa checkpoint. Dừng ngay để bảo vệ checkpoint 55 BN (T1.6)." >&2
-    exit 1
-fi
+# [2026-12-07 B1] Cho phép resume tường minh từ last.ckpt khi export ALLOW_RESUME=1
+ALLOW_RESUME="${ALLOW_RESUME:-0}"
 EXTRA_ARGS=()
+if [ -d "$OUTPUT_DIR" ] && find "$OUTPUT_DIR" -name "*.ckpt" 2>/dev/null | grep -q .; then
+    if [ "$ALLOW_RESUME" = "1" ]; then
+        RESUME_CKPT=$(find "$OUTPUT_DIR" -name "last.ckpt" 2>/dev/null | head -n 1 || true)
+        if [ -n "$RESUME_CKPT" ] && [ -f "$RESUME_CKPT" ]; then
+            echo "[INFO] ALLOW_RESUME=1: tiếp tục huấn luyện từ checkpoint: $RESUME_CKPT"
+            EXTRA_ARGS=(--resume_ckpt "$RESUME_CKPT")
+        else
+            echo "[ERROR] ALLOW_RESUME=1 nhưng không tìm thấy last.ckpt trong $OUTPUT_DIR. Dừng (NO fallback)." >&2
+            exit 1
+        fi
+    else
+        echo "[ERROR] Thư mục đích $OUTPUT_DIR đã tồn tại và chứa checkpoint. Dừng ngay để bảo vệ checkpoint 55 BN (T1.6). Xuất ALLOW_RESUME=1 nếu muốn resume." >&2
+        exit 1
+    fi
+fi
 
 # ================= RUN TRAINING =================
 echo "[INFO] Launching LEARN (Original) LA-90° Rerun Training on Limited-Angle CT at $(date)"
-echo "[INFO] Hạt giống tái lập thực nghiệm: --seed 42 (spec-1-decisions.md Q5)"
+echo "[INFO] Hạt giống tái lập thực nghiệm: --seed ${SEED} (spec-1-decisions.md Q5)"
 
 python -u baselines/LEARN/train_learn_la.py \
     --dataset_type aapm \
@@ -132,7 +159,7 @@ python -u baselines/LEARN/train_learn_la.py \
     --n_iterations 14 \
     --max_epochs "$MAX_EPOCHS" \
     --lr 1e-4 \
-    --seed 42 \
+    --seed "$SEED" \
     --log_lr_per_epoch \
     --val_patients "${VAL_PATIENTS[@]}" \
     --train_patients "${TRAIN_PATIENTS[@]}" \

@@ -129,6 +129,14 @@ def parse_args():
         default=False,
         help="Cho phép bỏ qua kiểm tra số lát cắt chuẩn AAPM (757) khi chạy smoke test nhỏ có chủ đích"
     )
+    # [2026-12-07 A2.3] Tham số chọn cohort kiểm thử AAPM (mặc định 'aapm' = 4 BN/757 lát)
+    parser.add_argument(
+        "--cohort",
+        type=str,
+        choices=["aapm", "aapm_ext"],
+        default="aapm",
+        help="Tên cohort kiểm thử AAPM: 'aapm' (4 BN/757 lát, mặc định) hoặc 'aapm_ext' (40 BN/5935 lát)"
+    )
     return parser.parse_args()
 
 
@@ -205,14 +213,14 @@ def main():
         # Kiểm tra nghiêm ngặt số lát cắt AAPM (8218 train / 133 val L110) ngay sau setup("fit")
         dm.setup("fit")
         if args.dataset_type.lower() == "aapm":
-            assert_aapm_split_counts(dm, "fit", allow_custom_split=args.allow_custom_split)
+            assert_aapm_split_counts(dm, "fit", allow_custom_split=args.allow_custom_split, cohort=args.cohort)
             if not args.allow_custom_split and len(dm.val_dataset) != 133:
                 raise AssertionError(f"Kỳ vọng đúng 133 lát cắt val L110, thực tế: {len(dm.val_dataset)}")
     else:
         # Kiểm tra nghiêm ngặt số lượng lát cắt tập kiểm thử AAPM (757 lát) ngay sau setup("test") (T0.6)
         dm.setup("test")
         if args.dataset_type.lower() == "aapm":
-            assert_aapm_split_counts(dm, "test", allow_custom_split=args.allow_custom_split)
+            assert_aapm_split_counts(dm, "test", allow_custom_split=args.allow_custom_split, cohort=args.cohort)
 
     # Thiết lập tham số truyền vào load_from_checkpoint
     load_kwargs = {
@@ -249,6 +257,7 @@ def main():
             job_id=job_id,
             dataset_type=args.dataset_type,
             allow_custom_split=args.allow_custom_split,
+            cohort=args.cohort,
         )
         if args.split != "test":
             eval_kwargs["split"] = args.split

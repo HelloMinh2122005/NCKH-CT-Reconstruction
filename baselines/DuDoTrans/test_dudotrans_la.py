@@ -69,6 +69,14 @@ def parse_args():
         default=False,
         help="Cho phép bỏ qua kiểm tra số lát cắt chuẩn AAPM (757) khi chạy smoke test nhỏ có chủ đích"
     )
+    # [2026-12-07 A2.3] Tham số chọn cohort kiểm thử AAPM (mặc định 'aapm' = 4 BN/757 lát)
+    parser.add_argument(
+        "--cohort",
+        type=str,
+        choices=["aapm", "aapm_ext"],
+        default="aapm",
+        help="Tên cohort kiểm thử AAPM: 'aapm' (4 BN/757 lát, mặc định) hoặc 'aapm_ext' (40 BN/5935 lát)"
+    )
     return parser.parse_args()
 
 
@@ -132,7 +140,7 @@ def main():
     # Kiểm tra nghiêm ngặt số lượng lát cắt tập kiểm thử AAPM (757 lát) ngay sau setup("test") (T0.6)
     dm.setup("test")
     if args.dataset_type.lower() == "aapm":
-        assert_aapm_split_counts(dm, "test", allow_custom_split=args.allow_custom_split)
+        assert_aapm_split_counts(dm, "test", allow_custom_split=args.allow_custom_split, cohort=args.cohort)
 
     model = DuDoTrans_LA.load_from_checkpoint(
         ckpt_path,
@@ -155,6 +163,7 @@ def main():
             job_id=job_id,
             dataset_type=args.dataset_type,
             allow_custom_split=args.allow_custom_split,
+            cohort=args.cohort,
         )
     else:
         trainer = pl.Trainer(

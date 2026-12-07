@@ -73,8 +73,17 @@ N_ITER=8
 # mặc định là cấu hình chính (cuda, 4)
 SCAN_IMPL="${SCAN_IMPL:-cuda}"
 CG_ITERS="${CG_ITERS:-4}"
+# [2026-12-07 B1] Tham số hóa hạt giống ngẫu nhiên (mặc định 42; chỉ cho phép 42, 43, 44)
+SEED="${SEED:-42}"
+case "$SEED" in
+    42|43|44) ;;
+    *)
+        echo "[ERROR] Giá trị SEED='$SEED' không hợp lệ (chỉ chấp nhận 42, 43 hoặc 44)." >&2
+        exit 1
+        ;;
+esac
 echo "[INFO] Cấu hình góc quét: ${ANGLE_DEG}° (Views: 64)"
-echo "[INFO] MAX_EPOCHS: $MAX_EPOCHS | N_ITER: $N_ITER | CG_ITERS: $CG_ITERS | SCAN_IMPL: $SCAN_IMPL"
+echo "[INFO] MAX_EPOCHS: $MAX_EPOCHS | N_ITER: $N_ITER | CG_ITERS: $CG_ITERS | SCAN_IMPL: $SCAN_IMPL | SEED: $SEED"
 
 # Kiểm tra trước: nhân CUDA selective_scan phải import được, nếu không dừng ngay (KHÔNG fallback âm thầm về Python)
 if [ "$SCAN_IMPL" = "cuda" ]; then
@@ -85,6 +94,11 @@ fi
 # Thư mục checkpoint RIÊNG của v2-F: không bao giờ trùng thư mục v1 (saved_models_55p/SOLAR_DualMamba_${ANGLE})
 OUTPUT_DIR="$REPO/saved_models_55p/SOLAR_DualMamba_v2F_${ANGLE}"
 LOG_DIR="$REPO/lightning_logs/SOLAR_DualMamba_v2F_${ANGLE}"
+# [2026-12-07 B1] Khi SEED != 42 (43 hoặc 44), gắn hậu tố _seed${SEED} để cô lập checkpoint và log
+if [ "$SEED" != "42" ]; then
+    OUTPUT_DIR="${OUTPUT_DIR}_seed${SEED}"
+    LOG_DIR="${LOG_DIR}_seed${SEED}"
+fi
 mkdir -p "$OUTPUT_DIR" "$LOG_DIR"
 
 # ================= PHÂN CHIA BỆNH NHÂN (SPLIT.MD) =================
@@ -128,7 +142,7 @@ fi
 
 # ================= RUN TRAINING =================
 echo "[INFO] Launching SOLAR_DualMamba v2-F Training on Limited-Angle CT (AAPM LA-120°) at $(date)"
-echo "[INFO] Hạt giống tái lập thực nghiệm: --seed 42 (spec-1-decisions.md Q5)"
+echo "[INFO] Hạt giống tái lập thực nghiệm: --seed ${SEED} (spec-1-decisions.md Q5)"
 
 python -u baselines/SOLAR_DualMamba/train_solar_dualmamba_la.py \
     --dataset_type aapm \
@@ -160,7 +174,7 @@ python -u baselines/SOLAR_DualMamba/train_solar_dualmamba_la.py \
     --max_epochs "$MAX_EPOCHS" \
     --lr 1e-4 \
     --final_lr 1e-5 \
-    --seed 42 \
+    --seed "$SEED" \
     --val_patients "${VAL_PATIENTS[@]}" \
     --train_patients "${TRAIN_PATIENTS[@]}" \
     --num_workers 4 \

@@ -308,6 +308,14 @@ def parse_args():
         default=False,
         help="Chỉ tạo cache Ground Truth gt_size_{input_size}/ từ DICOM mà không khởi tạo ODL/ASTRA hay chạm sino/ và fbp_u/"
     )
+    # [2026-12-07 A2.2] Công tắc chọn các phân chia cần sinh cache (mặc định đủ 3 tập giữ nguyên hành vi cũ)
+    parser.add_argument(
+        "--splits",
+        nargs="+",
+        choices=["train", "val", "test"],
+        default=["train", "val", "test"],
+        help="Các phân chia cần tạo cache (mặc định: train val test; truyền '--splits test' để chỉ sinh tập test)"
+    )
     return parser.parse_args()
 
 
@@ -416,6 +424,18 @@ def main():
     # Kiểm tra bảo vệ đường dẫn đầu ra trước khi tạo thư mục hay đọc dữ liệu (T0.5)
     validate_safe_output_dir(args.output_dir, dicom_dir=args.data_dir)
 
+    # [2026-12-07 A2.2] Khi thu gọn --splits (ví dụ --splits test), bắt buộc truyền danh sách bệnh nhân tường minh
+    # để tuyệt đối không rơi về mặc định L310 / L333 / 8 bệnh nhân cũ.
+    selected_splits = list(dict.fromkeys(getattr(args, "splits", ["train", "val", "test"]) or ["train", "val", "test"]))
+    is_narrowed_splits = set(selected_splits) != {"train", "val", "test"}
+    if is_narrowed_splits:
+        if "train" in selected_splits and not args.train_patients:
+            raise ValueError("Khi thu gọn --splits chứa 'train', bắt buộc phải chỉ định --train_patients tường minh.")
+        if "val" in selected_splits and not args.val_patients:
+            raise ValueError("Khi thu gọn --splits chứa 'val', bắt buộc phải chỉ định --val_patients tường minh.")
+        if "test" in selected_splits and not args.test_patients:
+            raise ValueError("Khi thu gọn --splits chứa 'test', bắt buộc phải chỉ định --test_patients tường minh (tránh rơi về L310).")
+
     # -------------------------------------------------------------
     # 1. Tính toán góc bắt đầu và kết thúc (Radian) đối xứng qua tâm 0
     # -------------------------------------------------------------
@@ -454,38 +474,41 @@ def main():
 
     if args.gt_only:
         # Chế độ thuần Ground Truth: bỏ qua ODL/ASTRA và không chạm sino/ hoặc fbp_u/
-        print(f"\n[1/3] Đang xử lý GT tập TRAIN -> {train_gt_dir}")
-        train_gt_provider = _DICOMGroundTruthProvider(
-            dicom_dir=args.data_dir,
-            input_size=args.input_size,
-            transform=transform,
-            patient_list=args.train_patients,
-            test=False,
-            valid=False,
-        )
-        generate_split(train_gt_provider, save_gt_path=train_gt_dir, gt_only=True)
+        if "train" in selected_splits:
+            print(f"\n[1/3] Đang xử lý GT tập TRAIN -> {train_gt_dir}")
+            train_gt_provider = _DICOMGroundTruthProvider(
+                dicom_dir=args.data_dir,
+                input_size=args.input_size,
+                transform=transform,
+                patient_list=args.train_patients,
+                test=False,
+                valid=False,
+            )
+            generate_split(train_gt_provider, save_gt_path=train_gt_dir, gt_only=True)
 
-        print(f"\n[2/3] Đang xử lý GT tập VALIDATION -> {train_gt_dir}")
-        val_gt_provider = _DICOMGroundTruthProvider(
-            dicom_dir=args.data_dir,
-            input_size=args.input_size,
-            transform=transform,
-            patient_list=args.val_patients,
-            test=False,
-            valid=True,
-        )
-        generate_split(val_gt_provider, save_gt_path=train_gt_dir, gt_only=True)
+        if "val" in selected_splits:
+            print(f"\n[2/3] Đang xử lý GT tập VALIDATION -> {train_gt_dir}")
+            val_gt_provider = _DICOMGroundTruthProvider(
+                dicom_dir=args.data_dir,
+                input_size=args.input_size,
+                transform=transform,
+                patient_list=args.val_patients,
+                test=False,
+                valid=True,
+            )
+            generate_split(val_gt_provider, save_gt_path=train_gt_dir, gt_only=True)
 
-        print(f"\n[3/3] Đang xử lý GT tập TEST -> {test_gt_dir}")
-        test_gt_provider = _DICOMGroundTruthProvider(
-            dicom_dir=args.data_dir,
-            input_size=args.input_size,
-            transform=transform,
-            patient_list=args.test_patients,
-            test=True,
-            valid=False,
-        )
-        generate_split(test_gt_provider, save_gt_path=test_gt_dir, gt_only=True)
+        if "test" in selected_splits:
+            print(f"\n[3/3] Đang xử lý GT tập TEST -> {test_gt_dir}")
+            test_gt_provider = _DICOMGroundTruthProvider(
+                dicom_dir=args.data_dir,
+                input_size=args.input_size,
+                transform=transform,
+                patient_list=args.test_patients,
+                test=True,
+                valid=False,
+            )
+            generate_split(test_gt_provider, save_gt_path=test_gt_dir, gt_only=True)
         print("\n🎉 Tạo cache Ground Truth (--gt_only) hoàn thành thành công!")
         return
 
@@ -493,83 +516,86 @@ def main():
     # 2. Xử lý và lưu trữ dữ liệu cho tập TRAIN (8 bệnh nhân)
     # -------------------------------------------------------------
     train_folder = os.path.join(args.output_dir, "train", setting_tag)
-    print(f"\n[1/3] Đang xử lý tập TRAIN -> {train_folder}")
-    train_dataset = LimitedAngleCT_Provider(
-        dicom_dir=args.data_dir,
-        start_ang=start_ang,
-        end_ang=end_ang,
-        num_view=args.num_view,
-        num_detectors=args.num_detectors,
-        poission_level=args.poisson_level,
-        gaussian_level=args.gaussian_level,
-        input_size=args.input_size,
-        transform=transform,
-        use_precomputed=False,
-        return_path=True,
-        patient_list=args.train_patients,
-        test=False,
-        valid=False
-    )
-    generate_split(
-        train_dataset,
-        os.path.join(train_folder, "sino"),
-        os.path.join(train_folder, "fbp_u"),
-        save_gt_path=train_gt_dir,
-    )
+    if "train" in selected_splits:
+        print(f"\n[1/3] Đang xử lý tập TRAIN -> {train_folder}")
+        train_dataset = LimitedAngleCT_Provider(
+            dicom_dir=args.data_dir,
+            start_ang=start_ang,
+            end_ang=end_ang,
+            num_view=args.num_view,
+            num_detectors=args.num_detectors,
+            poission_level=args.poisson_level,
+            gaussian_level=args.gaussian_level,
+            input_size=args.input_size,
+            transform=transform,
+            use_precomputed=False,
+            return_path=True,
+            patient_list=args.train_patients,
+            test=False,
+            valid=False
+        )
+        generate_split(
+            train_dataset,
+            os.path.join(train_folder, "sino"),
+            os.path.join(train_folder, "fbp_u"),
+            save_gt_path=train_gt_dir,
+        )
 
     # -------------------------------------------------------------
     # 3. Xử lý và lưu trữ dữ liệu cho tập VALIDATION (Bệnh nhân L333)
     # -------------------------------------------------------------
-    print(f"\n[2/3] Đang xử lý tập VALIDATION (L333) -> {train_folder}")
-    val_dataset = LimitedAngleCT_Provider(
-        dicom_dir=args.data_dir,
-        start_ang=start_ang,
-        end_ang=end_ang,
-        num_view=args.num_view,
-        num_detectors=args.num_detectors,
-        poission_level=args.poisson_level,
-        gaussian_level=args.gaussian_level,
-        input_size=args.input_size,
-        transform=transform,
-        use_precomputed=False,
-        return_path=True,
-        patient_list=args.val_patients,
-        test=False,
-        valid=True
-    )
-    generate_split(
-        val_dataset,
-        os.path.join(train_folder, "sino"),
-        os.path.join(train_folder, "fbp_u"),
-        save_gt_path=train_gt_dir,
-    )
+    if "val" in selected_splits:
+        print(f"\n[2/3] Đang xử lý tập VALIDATION (L333) -> {train_folder}")
+        val_dataset = LimitedAngleCT_Provider(
+            dicom_dir=args.data_dir,
+            start_ang=start_ang,
+            end_ang=end_ang,
+            num_view=args.num_view,
+            num_detectors=args.num_detectors,
+            poission_level=args.poisson_level,
+            gaussian_level=args.gaussian_level,
+            input_size=args.input_size,
+            transform=transform,
+            use_precomputed=False,
+            return_path=True,
+            patient_list=args.val_patients,
+            test=False,
+            valid=True
+        )
+        generate_split(
+            val_dataset,
+            os.path.join(train_folder, "sino"),
+            os.path.join(train_folder, "fbp_u"),
+            save_gt_path=train_gt_dir,
+        )
 
     # -------------------------------------------------------------
     # 4. Xử lý và lưu trữ dữ liệu cho tập TEST (Bệnh nhân L310)
     # -------------------------------------------------------------
-    test_folder = os.path.join(args.output_dir, "test", setting_tag)
-    print(f"\n[3/3] Đang xử lý tập TEST (L310) -> {test_folder}")
-    test_dataset = LimitedAngleCT_Provider(
-        dicom_dir=args.data_dir,
-        start_ang=start_ang,
-        end_ang=end_ang,
-        num_view=args.num_view,
-        num_detectors=args.num_detectors,
-        poission_level=args.poisson_level,
-        gaussian_level=args.gaussian_level,
-        input_size=args.input_size,
-        transform=transform,
-        use_precomputed=False,
-        return_path=True,
-        patient_list=args.test_patients,
-        test=True
-    )
-    generate_split(
-        test_dataset,
-        os.path.join(test_folder, "sino"),
-        os.path.join(test_folder, "fbp_u"),
-        save_gt_path=test_gt_dir,
-    )
+    if "test" in selected_splits:
+        test_folder = os.path.join(args.output_dir, "test", setting_tag)
+        print(f"\n[3/3] Đang xử lý tập TEST (L310) -> {test_folder}")
+        test_dataset = LimitedAngleCT_Provider(
+            dicom_dir=args.data_dir,
+            start_ang=start_ang,
+            end_ang=end_ang,
+            num_view=args.num_view,
+            num_detectors=args.num_detectors,
+            poission_level=args.poisson_level,
+            gaussian_level=args.gaussian_level,
+            input_size=args.input_size,
+            transform=transform,
+            use_precomputed=False,
+            return_path=True,
+            patient_list=args.test_patients,
+            test=True
+        )
+        generate_split(
+            test_dataset,
+            os.path.join(test_folder, "sino"),
+            os.path.join(test_folder, "fbp_u"),
+            save_gt_path=test_gt_dir,
+        )
 
     print("\n🎉 Tạo sinh và lưu cache toàn bộ dataset Limited-Angle CT hoàn thành thành công!")
 

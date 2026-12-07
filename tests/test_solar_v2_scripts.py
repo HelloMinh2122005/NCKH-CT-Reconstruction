@@ -164,7 +164,12 @@ class TestSolarV2Scripts(unittest.TestCase):
             self.assertIn(f'ANGLE="{angle}"', c)
             self.assertIn(f"N_ITER={k_iters}", c)
             self.assertIn('MAX_EPOCHS="${MAX_EPOCHS:-30}"', c)
-            self.assertIn("--seed 42", c)
+            # [2026-12-07 B1] v2-F hỗ trợ SEED=42/43/44; v2-P vẫn giữ cứng --seed 42
+            if "v2f_" in fname:
+                self.assertIn('SEED="${SEED:-42}"', c)
+                self.assertIn('--seed "$SEED"', c)
+            else:
+                self.assertIn("--seed 42", c)
             self.assertIn('OUTPUT_DIR="$REPO/saved_models_55p/' + model_dir.replace(f"_{angle}", "_${ANGLE}") + '"', c)
             self.assertEqual(_extract_bash_array(c, "TRAIN_PATIENTS"), FROZEN_TRAIN_PATIENTS)
             self.assertEqual(_extract_bash_array(c, "VAL_PATIENTS"), ["L110"])
@@ -246,7 +251,9 @@ class TestSolarV2Scripts(unittest.TestCase):
         self.assertIn("--n_iterations 14", c)
         self.assertIn("--lr 1e-4", c)
         self.assertIn("--batch_size 1", c)
-        self.assertIn("--seed 42", c)
+        # [2026-12-07 B1] train_learn_la_90_rerun.sh tham số hóa SEED="${SEED:-42}" -> --seed "$SEED"
+        self.assertIn('SEED="${SEED:-42}"', c)
+        self.assertIn('--seed "$SEED"', c)
         self.assertIn("--log_lr_per_epoch", c)
         self.assertIn('find "$OUTPUT_DIR" -name "*.ckpt" 2>/dev/null | grep -q .', c)
         self.assertEqual(_extract_bash_array(c, "TRAIN_PATIENTS"), FROZEN_TRAIN_PATIENTS)

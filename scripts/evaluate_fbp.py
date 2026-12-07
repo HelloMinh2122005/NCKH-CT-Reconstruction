@@ -461,6 +461,7 @@ def evaluate_fbp_for_angle(
             test_dataset,
             allow_custom_split=getattr(args, "allow_custom_split", False),
             dataset_type=getattr(args, "dataset_type", "aapm"),
+            cohort=getattr(args, "cohort", "aapm"),
         )
 
     device = torch.device(args.device if torch.cuda.is_available() and args.device == "cuda" else "cpu")
@@ -599,6 +600,14 @@ def parse_args(args_list: Optional[List[str]] = None) -> argparse.Namespace:
         action="store_true",
         default=False,
         help="Cho phép bỏ qua kiểm tra số lát cắt chuẩn AAPM (757) khi chạy smoke test nhỏ có chủ đích"
+    )
+    # [2026-12-07 A2.3] Tham số chọn cohort kiểm thử AAPM (mặc định 'aapm' = 4 BN/757 lát)
+    parser.add_argument(
+        "--cohort",
+        type=str,
+        choices=["aapm", "aapm_ext"],
+        default="aapm",
+        help="Tên cohort kiểm thử AAPM: 'aapm' (4 BN/757 lát, mặc định) hoặc 'aapm_ext' (40 BN/5935 lát)"
     )
     
     if args_list is not None:

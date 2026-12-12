@@ -121,6 +121,20 @@ ALL_B3_TARGETS=(
     "learn_120_s44"
 )
 
+# [2026-12-12 GT-16] Bí danh nhóm cho lượt chạy B4 (6 lượt) và B4_LEARN (2 lượt LEARN 120° 30-epoch) khi truyền qua sbatch --export
+B4_TARGETS=(
+    "learn_120_s43_e30"
+    "learn_120_s44_e30"
+    "regformer_90_s43"
+    "regformer_90_s44"
+    "regformer_120_s43"
+    "regformer_120_s44"
+)
+B4_LEARN_TARGETS=(
+    "learn_120_s43_e30"
+    "learn_120_s44_e30"
+)
+
 # Hàm ánh xạ mỗi khóa mục tiêu sang "SCRIPT|ANGLE|METHOD|CKPT_DIR"
 get_b3_target_spec() {
     local KEY="$1"
@@ -175,21 +189,26 @@ get_b3_target_spec() {
 }
 
 # Tách và xác thực toàn bộ khóa mục tiêu trong B3_TARGETS (fail-fast khi rỗng, lạ, dư dấu phẩy hoặc trùng)
+# [2026-12-12 GT-16] Hỗ trợ thêm dấu phân tách '+' (tránh bị sbatch --export cắt tại ',') và hai bí danh nhóm B4, B4_LEARN (IS_FULL_ALL=0)
 SELECTED_TARGETS=()
 IS_FULL_ALL=0
 if [ "$B3_TARGETS" = "ALL" ]; then
     SELECTED_TARGETS=("${ALL_B3_TARGETS[@]}")
     IS_FULL_ALL=1
+elif [ "$B3_TARGETS" = "B4" ]; then
+    SELECTED_TARGETS=("${B4_TARGETS[@]}")
+elif [ "$B3_TARGETS" = "B4_LEARN" ]; then
+    SELECTED_TARGETS=("${B4_LEARN_TARGETS[@]}")
 else
     if [ -z "${B3_TARGETS//[[:space:]]/}" ]; then
-        echo "[ERROR] B3_TARGETS rỗng; phải là 'ALL' hoặc danh sách khóa mục tiêu cách nhau bằng dấu phẩy." >&2
+        echo "[ERROR] B3_TARGETS rỗng; phải là 'ALL', 'B4', 'B4_LEARN' hoặc danh sách khóa mục tiêu cách nhau bằng dấu phẩy hoặc '+'." >&2
         exit 1
     fi
-    if [[ "$B3_TARGETS" =~ ^[[:space:]]*, ]] || [[ "$B3_TARGETS" =~ ,[[:space:]]*$ ]]; then
-        echo "[ERROR] B3_TARGETS='$B3_TARGETS' chứa khóa rỗng ở đầu hoặc cuối dấu phẩy." >&2
+    if [[ "$B3_TARGETS" =~ ^[[:space:]]*[,+] ]] || [[ "$B3_TARGETS" =~ [,+][[:space:]]*$ ]]; then
+        echo "[ERROR] B3_TARGETS='$B3_TARGETS' chứa khóa rỗng ở đầu hoặc cuối dấu phân tách (',' hoặc '+')." >&2
         exit 1
     fi
-    IFS=',' read -r -a RAW_TARGETS <<< "$B3_TARGETS"
+    IFS=',+' read -r -a RAW_TARGETS <<< "$B3_TARGETS"
     for RAW_KEY in "${RAW_TARGETS[@]}"; do
         KEY="${RAW_KEY#"${RAW_KEY%%[![:space:]]*}"}"
         KEY="${KEY%"${KEY##*[![:space:]]}"}"
@@ -198,7 +217,7 @@ else
             exit 1
         fi
         if ! get_b3_target_spec "$KEY" >/dev/null; then
-            echo "[ERROR] Khóa mục tiêu không hợp lệ trong B3_TARGETS: '$KEY'. Hợp lệ: ALL (${ALL_B3_TARGETS[*]}) hoặc B4 (learn_120_s43_e30 learn_120_s44_e30 regformer_90_s43 regformer_90_s44 regformer_120_s43 regformer_120_s44)." >&2
+            echo "[ERROR] Khóa mục tiêu không hợp lệ trong B3_TARGETS: '$KEY'. Hợp lệ: ALL (${ALL_B3_TARGETS[*]}), B4 (${B4_TARGETS[*]}), hoặc B4_LEARN (${B4_LEARN_TARGETS[*]})." >&2
             exit 1
         fi
         if [ "${#SELECTED_TARGETS[@]}" -gt 0 ]; then

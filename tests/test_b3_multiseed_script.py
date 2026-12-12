@@ -362,9 +362,10 @@ class TestB3MultiSeedScriptContract(unittest.TestCase):
         self.assertEqual(sorted(_extract_bash_array(c, "EXT_TEST_PATIENTS")), sorted(EXPECTED_AAPM_EXT_PATIENT_SLICES.keys()))
 
         # Kiểm tra các cờ dòng lệnh đều tồn tại trong parse_args() của test_solar_dualmamba_la.py và test_learn_la.py
+        import numpy  # noqa: F401  # Nạp trước extension C một lần duy nhất trong tiến trình
         saved_modules = sys.modules.copy()
+        mock_mods = {}
         try:
-            mock_mods = {}
             for name in (
                 "torch", "torch.nn", "torch.nn.functional", "torchvision",
                 "pytorch_lightning", "odl", "odl.contrib", "odl.contrib.torch",
@@ -401,7 +402,7 @@ class TestB3MultiSeedScriptContract(unittest.TestCase):
                         self.assertTrue(hasattr(parsed, flag), f"{mod_name} thiếu cờ --{flag}")
         finally:
             for name in list(sys.modules.keys()):
-                if name not in saved_modules:
+                if name not in saved_modules and (name in mock_mods or name.startswith(("baselines.", "data."))):
                     del sys.modules[name]
             sys.modules.update(saved_modules)
 
@@ -589,9 +590,10 @@ class TestB3MultiSeedScriptRuntime(unittest.TestCase):
             self.assertIn(ckpt_rel, active_code)
 
         # Kiểm tra parse_args() của baselines/RegFormer/test_regformer_la.py nhận đủ 17 cờ của run_b3_eval()
+        import numpy  # noqa: F401  # Nạp trước extension C một lần duy nhất trong tiến trình
         saved_modules = sys.modules.copy()
+        mock_mods = {}
         try:
-            mock_mods = {}
             for name in (
                 "torch", "torch.nn", "torch.nn.functional", "torchvision",
                 "pytorch_lightning", "odl", "odl.contrib", "odl.contrib.torch",
@@ -625,7 +627,7 @@ class TestB3MultiSeedScriptRuntime(unittest.TestCase):
                     self.assertTrue(hasattr(parsed, flag), f"RegFormer thiếu cờ --{flag}")
         finally:
             for name in list(sys.modules.keys()):
-                if name not in saved_modules:
+                if name not in saved_modules and (name in mock_mods or name.startswith(("baselines.", "data."))):
                     del sys.modules[name]
             sys.modules.update(saved_modules)
 
@@ -685,6 +687,105 @@ class TestB3MultiSeedScriptRuntime(unittest.TestCase):
             self.assertEqual(res_all.returncode, 0, res_all.stderr + res_all.stdout)
             all_inv = [json.loads(ln) for ln in sandbox["inv_log"].read_text(encoding="utf-8").splitlines()]
             self.assertEqual(len(all_inv), 8)
+
+    def test_plus_delimiter_and_invalid_plus_edges(self):
+        """[2026-12-12 GT-16] Kiểm thử dấu phân tách '+' an toàn với sbatch --export và fail-fast khi '+' sai cú pháp."""
+        all_14_keys = [t[0] for t in EXPECTED_B3_TARGETS + EXPECTED_B4_TARGETS]
+        with tempfile.TemporaryDirectory() as tmp:
+            sandbox = _create_sandbox(Path(tmp))
+            expected_best = _populate_checkpoints(sandbox["repo"], keys=all_14_keys, include_last=True, only_last=False)
+
+            bad_plus_cases = [
+                "+learn_120_s43_e30",
+                "learn_120_s43_e30+",
+                "learn_120_s43_e30++learn_120_s44_e30",
+                "learn_120_s43_e30+ +learn_120_s44_e30",
+                "learn_120_s43_e30,+learn_120_s44_e30",
+                "learn_120_s43_e30+,learn_120_s44_e30",
+                "learn_120_s43_e30+learn_120_s43_e30",
+                "ALL+v2f_90_s43",
+            ]
+            for bad_val in bad_plus_cases:
+                res_bad = _run_b3_script(sandbox, {"B3_TARGETS": bad_val, "B3_COHORTS": "aapm"})
+                self.assertEqual(res_bad.returncode, 1, f"Phải từ chối B3_TARGETS={bad_val!r}, rc={res_bad.returncode}")
+                self.assertIn("[ERROR]", res_bad.stderr + res_bad.stdout)
+                self.assertFalse(sandbox["inv_log"].exists(), f"Không được chạy eval khi B3_TARGETS={bad_val!r} lỗi")
+
+            out_dir = sandbox["repo"] / "reports" / "hpc-uit-b3-multiseed"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            sentinel_aapm = out_dir / "b3_aapm_per_slice_results.csv"
+            sentinel_aapm.write_text("KEEP_B3_AAPM\n", encoding="utf-8")
+
+            res_ok = _run_b3_script(
+                sandbox,
+                {
+                    "B3_TARGETS": "learn_120_s43_e30+learn_120_s44_e30",
+                    "B3_COHORTS": "aapm",
+                    "B3_OUT_TAG": "b4_plus",
+                },
+            )
+            self.assertEqual(res_ok.returncode, 0, res_ok.stderr + res_ok.stdout)
+            inv = [json.loads(ln) for ln in sandbox["inv_log"].read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([i["method"] for i in inv], ["LEARN_seed43_e30", "LEARN_seed44_e30"])
+            self.assertEqual(
+                [i["ckpt_path"] for i in inv],
+                [expected_best["learn_120_s43_e30"], expected_best["learn_120_s44_e30"]],
+            )
+            csv_plus = out_dir / "b3_subset_b4_plus_aapm_per_slice_results.csv"
+            self.assertTrue(csv_plus.is_file())
+            with csv_plus.open("r", encoding="utf-8") as fh:
+                self.assertEqual(len(list(csv.DictReader(fh))), 2 * 757)
+            self.assertEqual(sentinel_aapm.read_text(encoding="utf-8"), "KEEP_B3_AAPM\n")
+
+    def test_group_aliases_b4_and_b4_learn_sandbox_execution(self):
+        """[2026-12-12 GT-16] Kiểm thử bí danh nhóm B3_TARGETS=B4 (6 lượt) và B4_LEARN (2 lượt) với IS_FULL_ALL=0."""
+        all_14_keys = [t[0] for t in EXPECTED_B3_TARGETS + EXPECTED_B4_TARGETS]
+        with tempfile.TemporaryDirectory() as tmp:
+            sandbox = _create_sandbox(Path(tmp))
+            expected_best = _populate_checkpoints(sandbox["repo"], keys=all_14_keys, include_last=True, only_last=False)
+
+            out_dir = sandbox["repo"] / "reports" / "hpc-uit-b3-multiseed"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            sentinel_aapm = out_dir / "b3_aapm_per_slice_results.csv"
+            sentinel_ext = out_dir / "b3_ext40_per_slice_results.csv"
+            sentinel_aapm.write_text("KEEP_B3_AAPM\n", encoding="utf-8")
+            sentinel_ext.write_text("KEEP_B3_EXT40\n", encoding="utf-8")
+
+            # 1) B3_TARGETS=B4 + B3_OUT_TAG=b4 -> 6 mục tiêu B4, ghi vào b3_subset_b4_*
+            r_b4 = _run_b3_script(sandbox, {"B3_TARGETS": "B4", "B3_COHORTS": "aapm", "B3_OUT_TAG": "b4"})
+            self.assertEqual(r_b4.returncode, 0, r_b4.stderr + r_b4.stdout)
+            inv_b4 = [json.loads(ln) for ln in sandbox["inv_log"].read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(len(inv_b4), 6)
+            self.assertEqual([i["ckpt_path"] for i in inv_b4], [expected_best[t[0]] for t in EXPECTED_B4_TARGETS])
+            csv_b4 = out_dir / "b3_subset_b4_aapm_per_slice_results.csv"
+            self.assertTrue(csv_b4.is_file())
+            with csv_b4.open("r", encoding="utf-8") as fh:
+                self.assertEqual(len(list(csv.DictReader(fh))), 6 * 757)
+
+            # 2) B3_TARGETS=B4 không đặt B3_OUT_TAG -> vẫn dùng tiền tố b3_subset_ (IS_FULL_ALL=0), không ghi đè B3
+            sandbox["inv_log"].unlink()
+            r_b4_notag = _run_b3_script(sandbox, {"B3_TARGETS": "B4", "B3_COHORTS": "aapm"})
+            self.assertEqual(r_b4_notag.returncode, 0, r_b4_notag.stderr + r_b4_notag.stdout)
+            self.assertTrue((out_dir / "b3_subset_aapm_per_slice_results.csv").is_file())
+            self.assertEqual(sentinel_aapm.read_text(encoding="utf-8"), "KEEP_B3_AAPM\n")
+            self.assertEqual(sentinel_ext.read_text(encoding="utf-8"), "KEEP_B3_EXT40\n")
+
+            # 3) B3_TARGETS=B4_LEARN + B3_OUT_TAG=b4_learn -> 2 lượt LEARN 120° e30
+            sandbox["inv_log"].unlink()
+            r_learn = _run_b3_script(sandbox, {"B3_TARGETS": "B4_LEARN", "B3_COHORTS": "aapm", "B3_OUT_TAG": "b4_learn"})
+            self.assertEqual(r_learn.returncode, 0, r_learn.stderr + r_learn.stdout)
+            inv_learn = [json.loads(ln) for ln in sandbox["inv_log"].read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([i["method"] for i in inv_learn], ["LEARN_seed43_e30", "LEARN_seed44_e30"])
+            self.assertEqual(
+                [i["ckpt_path"] for i in inv_learn],
+                [expected_best["learn_120_s43_e30"], expected_best["learn_120_s44_e30"]],
+            )
+            csv_learn = out_dir / "b3_subset_b4_learn_aapm_per_slice_results.csv"
+            self.assertTrue(csv_learn.is_file())
+            with csv_learn.open("r", encoding="utf-8") as fh:
+                self.assertEqual(len(list(csv.DictReader(fh))), 2 * 757)
+            self.assertEqual(sentinel_aapm.read_text(encoding="utf-8"), "KEEP_B3_AAPM\n")
+            self.assertEqual(sentinel_ext.read_text(encoding="utf-8"), "KEEP_B3_EXT40\n")
 
 
 class TestTrainLearn120RunTag(unittest.TestCase):

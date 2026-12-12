@@ -188,7 +188,8 @@ class TestWaveCScriptsContract(unittest.TestCase):
             self.assertIn(f"lightning_logs/{cfg['model_dir_name']}", content)
             # Kiểm tra cờ --seed 42
             # [2026-12-07 B1] train_learn_la_120.sh tham số hóa SEED="${SEED:-42}" -> --seed "$SEED"
-            if name == "train_learn_la_120":
+            # [2026-12-12 B4] train_regformer_la_120.sh cũng tham số hóa SEED="${SEED:-42}" -> --seed "$SEED" theo mẫu B1
+            if name in ("train_learn_la_120", "train_regformer_la_120"):
                 self.assertIn('SEED="${SEED:-42}"', content)
                 self.assertIn('--seed "$SEED"', content)
             else:

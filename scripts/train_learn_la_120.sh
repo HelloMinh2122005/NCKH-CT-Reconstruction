@@ -84,8 +84,18 @@ case "$SEED" in
         exit 1
         ;;
 esac
+# [2026-12-12 B4] Tùy chọn RUN_TAG (mặc định rỗng để giữ nguyên seed 42 và B3); bỏ '_' đầu nếu có và kiểm tra an toàn tên thư mục
+RUN_TAG="${RUN_TAG:-}"
+CLEAN_RUN_TAG=""
+if [ -n "$RUN_TAG" ]; then
+    CLEAN_RUN_TAG="${RUN_TAG#_}"
+    if [ -z "$CLEAN_RUN_TAG" ] || [ "$CLEAN_RUN_TAG" = "." ] || [ "$CLEAN_RUN_TAG" = ".." ] || ! [[ "$CLEAN_RUN_TAG" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+        echo "[ERROR] Giá trị RUN_TAG='$RUN_TAG' không hợp lệ (chỉ cho phép [A-Za-z0-9_.-], không rỗng sau khi bỏ '_' đầu và không dùng '.' hoặc '..')." >&2
+        exit 1
+    fi
+fi
 echo "[INFO] Cấu hình góc quét: ${ANGLE_DEG}° (Views: 64)"
-echo "[INFO] MAX_EPOCHS: $MAX_EPOCHS | SEED: $SEED"
+echo "[INFO] MAX_EPOCHS: $MAX_EPOCHS | SEED: $SEED | RUN_TAG: ${RUN_TAG:-<none>}"
 
 # Thư mục lưu checkpoint và log theo quy chuẩn saved_models/<Model>_<angle>/
 # [2026-11-20 T1.6] Tách triệt để Checkpoint 55 BN: lưu vào saved_models_55p/<Model>_<angle>/
@@ -95,6 +105,11 @@ LOG_DIR="$REPO/lightning_logs/LEARN_120"
 if [ "$SEED" != "42" ]; then
     OUTPUT_DIR="${OUTPUT_DIR}_seed${SEED}"
     LOG_DIR="${LOG_DIR}_seed${SEED}"
+fi
+# [2026-12-12 B4] Nếu RUN_TAG hợp lệ (CLEAN_RUN_TAG khác rỗng), gắn hậu tố _${CLEAN_RUN_TAG} vào OUTPUT_DIR và LOG_DIR
+if [ -n "${CLEAN_RUN_TAG:-}" ]; then
+    OUTPUT_DIR="${OUTPUT_DIR}_${CLEAN_RUN_TAG}"
+    LOG_DIR="${LOG_DIR}_${CLEAN_RUN_TAG}"
 fi
 mkdir -p "$OUTPUT_DIR" "$LOG_DIR"
 

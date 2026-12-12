@@ -1,0 +1,13 @@
+input,path,md5,provenance
+ext40_all12,reports/hpc-uit-ext40/ext40_all12_per_slice_results.csv,d195cfdcbc368219c573689f51d1ccf6,hpc-uit:348780
+b3_aapm,reports/hpc-uit-b3-multiseed/b3_aapm_per_slice_results.csv,630738b9687083c4c15a0b11f178ba5a,hpc-uit:355925
+b3_ext40,reports/hpc-uit-b3-multiseed/b3_ext40_per_slice_results.csv,4a13310bce2aa7c4426863030da5e014,hpc-uit:355925
+old_v2,reports/hpc-uit-55p/solar_v2_test_per_slice_results_ssimfp64.csv,a7c30a565c867841774a14e714dc8912,hpc-uit:276245 (SSIM); PSNR/RMSE hpc-uit:262088
+old_wavec120,reports/hpc-uit-55p/wave_c_120_per_slice_results_ssimfp64.csv,72c972ca8b5d22b047953ea902d3cf98,hpc-uit:276245 (SSIM); PSNR/RMSE hpc-uit:142523
+old_bench,reports/hpc-uit-55p/benchmark_per_slice_results_ssimfp64.csv,b998be7e3ff2431a2c32e9bf23542cd4,hpc-uit:276245 (SSIM); PSNR/RMSE hpc-uit:136448
+patients_new40,reports/hpc-uit-ext40/patients-new-40.csv,419f42458f0fc22e5b267451e2a89b1c,-
+patients_used60,reports/hpc-uit-ext40/patients-used-60.csv,4c09743690e3f081b6cbd42734211b56,-
+log_348780,scripts/output-hpc-uit/test_ext40_hpcuit/log/348780.out,e3927d164744ba77a65645cbc303cde1,hpc-uit:348780
+log_355925,scripts/output-hpc-uit/test_b3_multiseed_hpcuit/log/355925.out,cc132335f5a6fb4edc09fb90766e7f49,hpc-uit:355925
+log_142523,scripts/output-hpc-uit/test_wave_c_120_hpcuit/log/142523.out,76b5187a0ab5fe8f17b9acb123e33486,hpc-uit:142523
+log_136448,scripts/output-hpc-uit/test_benchmark_hpcuit/log/136448.out,341aa470bc88d79cfb5cacf3743f0151,hpc-uit:136448

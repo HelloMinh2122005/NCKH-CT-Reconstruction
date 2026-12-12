@@ -1,0 +1,20 @@
+check,result,detail
+row counts per group,PASS,"43 groups; ext40 groups 5935 rows each, old-cohort groups 757 rows each"
+ext40_all12 has 12 groups,PASS,12 groups
+B3 files have 8 groups each,PASS,8 + 8
+0 NaN/Inf,PASS,0 non-finite values across all groups read
+"0 duplicate (patient, slice_idx) keys",PASS,0
+job_id column matches expected job,PASS,"ext40_all12=348780, B3=355925, 55p ssimfp64 files=276245 (rescore job)"
+ext40 patient IDs == patients-new-40.csv,PASS,"40 in 348780, 40 in 355925, 40 in list"
+no ext40 patient in patients-used-60.csv,PASS,overlap = []; used-60 has 60 rows
+old cohort = 4 test patients of patients-used-60.csv,PASS,"used-60 test split = ['L058', 'L064', 'L094', 'L107']"
+vendor split GE 21 / Siemens 19,PASS,"{'GE': 21, 'Siemens': 19}"
+ext40 per-patient slice counts identical across 20 groups and == patients-new-40.csv n_slices,PASS,20 groups x 40 patients; total 5935 slices
+old-cohort per-patient slice counts identical across groups (210/209/136/202),PASS,"23 groups; L058=210, L064=209, L094=136, L107=202"
+ext40 slice keys align across methods after per-file offset,PASS,"offsets 0, 1; per patient contiguous 0..n-1 after offset. Raw slice_idx: FBP starts at 0, DL models in 348780 start at 1, B3 (355925) starts at 1"
+old-cohort slice keys align (B3 aapm vs seed-42 ssimfp64 CSVs),PASS,"offsets 1; per patient contiguous 0..n-1 after offset. B3 aapm starts at 1; seed-42 ssimfp64 DL CSVs also start at 1: same convention, offset matters only for per-slice pairing, not for patient means"
+"ext40: per-slice alignment evidence (v2-F 90 deg seed 42 vs 43, within-patient-centred PSNR r)",PASS,"r(aligned) = 0.9625, r(shifted by 5 slices) = 0.8034"
+"old4: per-slice alignment evidence (v2-F 90 deg seed 42 vs 43, within-patient-centred PSNR r)",PASS,"r(aligned) = 0.9721, r(shifted by 5 slices) = 0.0440"
+seed-42 LEARN 120 rows identical in benchmark_*_ssimfp64 and wave_c_120_*_ssimfp64 (same ckpt epoch=27-val_psnr=35.9203),PASS,max |diff| = 0.0
+"seed-42 old-cohort rows reproduce thesis main table means (ch5 Tables 5.1/5.2: v2-F, LEARN, RegFormer, PSNR and SSIM)",PASS,max |diff| = 4.50e-05 (table printed to 4 decimals)
+CSV patient means reproduce the per-patient tables printed in the job logs (tol 1.5e-4 dB / 1.5e-4 / 1.5e-6),PASS,31 comparisons; failures: none

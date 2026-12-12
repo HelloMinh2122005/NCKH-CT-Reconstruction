@@ -149,6 +149,25 @@ get_b3_target_spec() {
         learn_120_s44)
             echo "baselines/LEARN/test_learn_la.py|120|LEARN_seed44|$REPO/saved_models_55p/LEARN_120_seed44/LEARN_AAPM_LA_120deg_view64"
             ;;
+        # [2026-12-12 B4] 6 mục tiêu bổ sung (chạy qua B3_TARGETS=... và B3_OUT_TAG=b4; không thuộc ALL_B3_TARGETS)
+        learn_120_s43_e30)
+            echo "baselines/LEARN/test_learn_la.py|120|LEARN_seed43_e30|$REPO/saved_models_55p/LEARN_120_seed43_e30/LEARN_AAPM_LA_120deg_view64"
+            ;;
+        learn_120_s44_e30)
+            echo "baselines/LEARN/test_learn_la.py|120|LEARN_seed44_e30|$REPO/saved_models_55p/LEARN_120_seed44_e30/LEARN_AAPM_LA_120deg_view64"
+            ;;
+        regformer_90_s43)
+            echo "baselines/RegFormer/test_regformer_la.py|90|RegFormer_seed43|$REPO/saved_models_55p/RegFormer_90_seed43/RegFormer_AAPM_LA_90deg_view64"
+            ;;
+        regformer_90_s44)
+            echo "baselines/RegFormer/test_regformer_la.py|90|RegFormer_seed44|$REPO/saved_models_55p/RegFormer_90_seed44/RegFormer_AAPM_LA_90deg_view64"
+            ;;
+        regformer_120_s43)
+            echo "baselines/RegFormer/test_regformer_la.py|120|RegFormer_seed43|$REPO/saved_models_55p/RegFormer_120_seed43/RegFormer_AAPM_LA_120deg_view64"
+            ;;
+        regformer_120_s44)
+            echo "baselines/RegFormer/test_regformer_la.py|120|RegFormer_seed44|$REPO/saved_models_55p/RegFormer_120_seed44/RegFormer_AAPM_LA_120deg_view64"
+            ;;
         *)
             return 1
             ;;
@@ -179,7 +198,7 @@ else
             exit 1
         fi
         if ! get_b3_target_spec "$KEY" >/dev/null; then
-            echo "[ERROR] Khóa mục tiêu không hợp lệ trong B3_TARGETS: '$KEY'. Hợp lệ: ALL hoặc ${ALL_B3_TARGETS[*]}." >&2
+            echo "[ERROR] Khóa mục tiêu không hợp lệ trong B3_TARGETS: '$KEY'. Hợp lệ: ALL (${ALL_B3_TARGETS[*]}) hoặc B4 (learn_120_s43_e30 learn_120_s44_e30 regformer_90_s43 regformer_90_s44 regformer_120_s43 regformer_120_s44)." >&2
             exit 1
         fi
         if [ "${#SELECTED_TARGETS[@]}" -gt 0 ]; then

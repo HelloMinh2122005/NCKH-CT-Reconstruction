@@ -42,6 +42,16 @@ EXPECTED_B3_TARGETS = [
     ("learn_120_s44", "baselines/LEARN/test_learn_la.py", "120", "LEARN_seed44", "saved_models_55p/LEARN_120_seed44/LEARN_AAPM_LA_120deg_view64"),
 ]
 
+# [2026-12-12 B4] Danh sách 6 cấu hình B4 bổ sung (LEARN 120° e30 + RegFormer 90°/120° seed 43/44)
+EXPECTED_B4_TARGETS = [
+    ("learn_120_s43_e30", "baselines/LEARN/test_learn_la.py", "120", "LEARN_seed43_e30", "saved_models_55p/LEARN_120_seed43_e30/LEARN_AAPM_LA_120deg_view64"),
+    ("learn_120_s44_e30", "baselines/LEARN/test_learn_la.py", "120", "LEARN_seed44_e30", "saved_models_55p/LEARN_120_seed44_e30/LEARN_AAPM_LA_120deg_view64"),
+    ("regformer_90_s43", "baselines/RegFormer/test_regformer_la.py", "90", "RegFormer_seed43", "saved_models_55p/RegFormer_90_seed43/RegFormer_AAPM_LA_90deg_view64"),
+    ("regformer_90_s44", "baselines/RegFormer/test_regformer_la.py", "90", "RegFormer_seed44", "saved_models_55p/RegFormer_90_seed44/RegFormer_AAPM_LA_90deg_view64"),
+    ("regformer_120_s43", "baselines/RegFormer/test_regformer_la.py", "120", "RegFormer_seed43", "saved_models_55p/RegFormer_120_seed43/RegFormer_AAPM_LA_120deg_view64"),
+    ("regformer_120_s44", "baselines/RegFormer/test_regformer_la.py", "120", "RegFormer_seed44", "saved_models_55p/RegFormer_120_seed44/RegFormer_AAPM_LA_120deg_view64"),
+]
+
 # Số lượng lát cắt chuẩn trên tập test 4 BN cũ (tổng 757 lát)
 OLD_PATIENT_SLICES = {
     "L058": 210,
@@ -169,6 +179,7 @@ def _create_sandbox(tmp_dir: Path) -> dict[str, Path]:
     (repo / "scripts").mkdir(parents=True)
     (repo / "baselines" / "SOLAR_DualMamba").mkdir(parents=True)
     (repo / "baselines" / "LEARN").mkdir(parents=True)
+    (repo / "baselines" / "RegFormer").mkdir(parents=True)
     (repo / "data").mkdir(parents=True)
     (env_dir / "bin").mkdir(parents=True)
     mock_bin.mkdir(parents=True)
@@ -183,6 +194,7 @@ def _create_sandbox(tmp_dir: Path) -> dict[str, Path]:
     mock_eval_src = _build_mock_eval_script_source()
     (repo / "baselines" / "SOLAR_DualMamba" / "test_solar_dualmamba_la.py").write_text(mock_eval_src, encoding="utf-8")
     (repo / "baselines" / "LEARN" / "test_learn_la.py").write_text(mock_eval_src, encoding="utf-8")
+    (repo / "baselines" / "RegFormer" / "test_regformer_la.py").write_text(mock_eval_src, encoding="utf-8")
 
     # Tạo giả lập nvidia-smi và python trỏ tới sys.executable hiện tại
     nvidia_smi = mock_bin / "nvidia-smi"
@@ -218,7 +230,8 @@ def _populate_checkpoints(repo: Path, keys: list[str] | None = None, include_las
     """
     selected = set(keys) if keys is not None else {item[0] for item in EXPECTED_B3_TARGETS}
     expected_best: dict[str, str] = {}
-    for idx, (key, _script, _angle, _method, rel_ckpt_dir) in enumerate(EXPECTED_B3_TARGETS, start=1):
+    target_pool = EXPECTED_B3_TARGETS + EXPECTED_B4_TARGETS
+    for idx, (key, _script, _angle, _method, rel_ckpt_dir) in enumerate(target_pool, start=1):
         if key not in selected:
             continue
         ckpt_dir = repo / rel_ckpt_dir
@@ -559,6 +572,501 @@ class TestB3MultiSeedScriptRuntime(unittest.TestCase):
                 )
                 self.assertTrue(sandbox["inv_log"].is_file(), f"Eval phải chạy trước khi hậu kiểm bắt lỗi '{bug_kind}'")
                 self.assertIn(err_frag, res.stderr + res.stdout)
+
+    def test_b4_targets_contract_regformer_cli_and_all_stays_8_targets(self):
+        """[2026-12-12 B4] Xác minh 6 mục tiêu B4, cờ CLI của RegFormer và ALL_B3_TARGETS giữ nguyên 8 mục tiêu."""
+        c = SCRIPT_PATH.read_text(encoding="utf-8")
+        active_code = "\n".join(ln for ln in c.splitlines() if ln.strip() and not ln.strip().startswith("#"))
+
+        # ALL_B3_TARGETS phải giữ nguyên đúng 8 khóa B3 ban đầu
+        self.assertEqual(_extract_bash_array(c, "ALL_B3_TARGETS"), [item[0] for item in EXPECTED_B3_TARGETS])
+
+        # Đủ 6 khóa mục tiêu B4, script, nhãn method và đường dẫn checkpoint
+        for key, script_rel, _angle, method_label, ckpt_rel in EXPECTED_B4_TARGETS:
+            self.assertIn(key, active_code)
+            self.assertIn(script_rel, active_code)
+            self.assertIn(method_label, active_code)
+            self.assertIn(ckpt_rel, active_code)
+
+        # Kiểm tra parse_args() của baselines/RegFormer/test_regformer_la.py nhận đủ 17 cờ của run_b3_eval()
+        saved_modules = sys.modules.copy()
+        try:
+            mock_mods = {}
+            for name in (
+                "torch", "torch.nn", "torch.nn.functional", "torchvision",
+                "pytorch_lightning", "odl", "odl.contrib", "odl.contrib.torch",
+                "data.datamodule_factory",
+            ):
+                if name not in sys.modules:
+                    mock_mods[name] = MagicMock()
+            for pkg, mdl, cls in (
+                ("baselines.RegFormer", "baselines.RegFormer.models", "RegFormer_LA"),
+            ):
+                if pkg not in sys.modules:
+                    p_mod = types.ModuleType(pkg)
+                    p_mod.__path__ = [str(REPO_ROOT / pkg.replace(".", os.sep))]
+                    mock_mods[pkg] = p_mod
+                if mdl not in sys.modules:
+                    m_mod = types.ModuleType(mdl)
+                    setattr(m_mod, cls, MagicMock())
+                    mock_mods[mdl] = m_mod
+
+            with patch.dict(sys.modules, mock_mods):
+                reg_mod = importlib.import_module("baselines.RegFormer.test_regformer_la")
+                expected_flags = [
+                    "ckpt_path", "dataset_type", "cohort", "dicom_dir", "cache_dir",
+                    "angle_range_deg", "num_view", "num_detectors", "input_size",
+                    "poisson_level", "gaussian_level", "batch_size", "num_workers",
+                    "test_patients", "output_csv", "job_id", "method",
+                ]
+                with patch.object(sys, "argv", ["test_regformer_la.py"]):
+                    parsed = reg_mod.parse_args()
+                for flag in expected_flags:
+                    self.assertTrue(hasattr(parsed, flag), f"RegFormer thiếu cờ --{flag}")
+        finally:
+            for name in list(sys.modules.keys()):
+                if name not in saved_modules:
+                    del sys.modules[name]
+            sys.modules.update(saved_modules)
+
+    def test_b4_targets_sandbox_execution_with_out_tag_b4_preserves_b3_csvs(self):
+        """[2026-12-12 B4] Chạy 6 mục tiêu B4 với B3_OUT_TAG=b4 chọn đúng best checkpoint và không ghi đè CSV B3."""
+        all_14_keys = [t[0] for t in EXPECTED_B3_TARGETS + EXPECTED_B4_TARGETS]
+        b4_keys = [t[0] for t in EXPECTED_B4_TARGETS]
+        with tempfile.TemporaryDirectory() as tmp:
+            sandbox = _create_sandbox(Path(tmp))
+            expected_best = _populate_checkpoints(sandbox["repo"], keys=all_14_keys, include_last=True, only_last=False)
+
+            out_dir = sandbox["repo"] / "reports" / "hpc-uit-b3-multiseed"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            sentinel_aapm = out_dir / "b3_aapm_per_slice_results.csv"
+            sentinel_ext = out_dir / "b3_ext40_per_slice_results.csv"
+            sentinel_aapm.write_text("KEEP_B3_AAPM\n", encoding="utf-8")
+            sentinel_ext.write_text("KEEP_B3_EXT40\n", encoding="utf-8")
+
+            res = _run_b3_script(
+                sandbox,
+                {
+                    "B3_TARGETS": ",".join(b4_keys),
+                    "B3_COHORTS": "both",
+                    "B3_OUT_TAG": "b4",
+                    "SLURM_JOB_ID": "445566",
+                },
+            )
+            self.assertEqual(res.returncode, 0, f"STDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}")
+
+            invocations = [json.loads(ln) for ln in sandbox["inv_log"].read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(len(invocations), 12)
+            by_key = {(t[3], t[2]): (t[1], expected_best[t[0]]) for t in EXPECTED_B4_TARGETS}
+            for inv in invocations:
+                ang = str(int(float(inv["angle_range_deg"])))
+                exp_script, exp_ckpt = by_key[(inv["method"], ang)]
+                self.assertEqual(inv["script"], exp_script)
+                self.assertEqual(inv["ckpt_path"], exp_ckpt)
+                self.assertNotIn("--allow_custom_split", inv["argv"])
+                self.assertNotEqual(os.path.basename(inv["ckpt_path"]), "last.ckpt")
+
+            csv_b4_aapm = out_dir / "b3_subset_b4_aapm_per_slice_results.csv"
+            csv_b4_ext = out_dir / "b3_subset_b4_ext40_per_slice_results.csv"
+            self.assertTrue(csv_b4_aapm.is_file())
+            self.assertTrue(csv_b4_ext.is_file())
+            with csv_b4_aapm.open("r", encoding="utf-8") as fh:
+                self.assertEqual(len(list(csv.DictReader(fh))), 6 * 757)
+            with csv_b4_ext.open("r", encoding="utf-8") as fh:
+                self.assertEqual(len(list(csv.DictReader(fh))), 6 * 5935)
+
+            # Bảo toàn tuyệt đối 2 tệp B3 ALL hiện có
+            self.assertEqual(sentinel_aapm.read_text(encoding="utf-8"), "KEEP_B3_AAPM\n")
+            self.assertEqual(sentinel_ext.read_text(encoding="utf-8"), "KEEP_B3_EXT40\n")
+
+            # Kiểm tra chạy B3_TARGETS=ALL chỉ đánh giá 8 mục tiêu B3 cũ (không tự động kéo 6 mục tiêu B4)
+            sandbox["inv_log"].unlink()
+            res_all = _run_b3_script(sandbox, {"B3_TARGETS": "ALL", "B3_COHORTS": "aapm"})
+            self.assertEqual(res_all.returncode, 0, res_all.stderr + res_all.stdout)
+            all_inv = [json.loads(ln) for ln in sandbox["inv_log"].read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(len(all_inv), 8)
+
+
+class TestTrainLearn120RunTag(unittest.TestCase):
+    """[2026-12-12 B4] Kiểm thử TDD biến RUN_TAG trên scripts/train_learn_la_120.sh."""
+
+    LEARN_120_SCRIPT = REPO_ROOT / "scripts" / "train_learn_la_120.sh"
+
+    def test_contract_run_tag_and_lint(self):
+        """Xác minh khai báo RUN_TAG, giữ nguyên MAX_EPOCHS=50, bash -n và slurm_lint."""
+        c = self.LEARN_120_SCRIPT.read_text(encoding="utf-8")
+        self.assertIn('MAX_EPOCHS="${MAX_EPOCHS:-50}"', c)
+        self.assertIn('RUN_TAG="${RUN_TAG:-}"', c)
+        self.assertIn('CLEAN_RUN_TAG="${RUN_TAG#_}"', c)
+        self.assertIn("RUN_TAG:", c)
+
+        res_bash = subprocess.run(["bash", "-n", str(self.LEARN_120_SCRIPT)], capture_output=True, text=True)
+        self.assertEqual(res_bash.returncode, 0, res_bash.stderr)
+        if LINTER_PATH.is_file():
+            res_lint = subprocess.run(
+                [sys.executable, str(LINTER_PATH), "--profile", "hpc-uit", "--json", str(self.LEARN_120_SCRIPT)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res_lint.returncode, 0, res_lint.stdout + res_lint.stderr)
+            payload = json.loads(res_lint.stdout)
+            self.assertEqual(payload["results"][0]["errors"], [])
+            self.assertEqual(payload["results"][0]["warnings"], [])
+
+    def test_runtime_run_tag_validation_and_directory_suffix(self):
+        """Xác minh thực thi bash cho RUN_TAG rỗng, e30, _e30, và từ chối giá trị không hợp lệ."""
+        c = self.LEARN_120_SCRIPT.read_text(encoding="utf-8")
+        cfg_block = re.search(
+            r'(ANGLE="120".*?mkdir -p "\$OUTPUT_DIR" "\$LOG_DIR")',
+            c,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(cfg_block, "Không tìm thấy khối cấu hình ANGLE..mkdir trong train_learn_la_120.sh")
+        guard_block = re.search(
+            r'(ALLOW_RESUME="\$\{ALLOW_RESUME:-0\}".*?^fi)\n',
+            c,
+            re.DOTALL | re.MULTILINE,
+        )
+        self.assertIsNotNone(guard_block, "Không tìm thấy khối guard ALLOW_RESUME trong train_learn_la_120.sh")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            clean_env = {k: v for k, v in os.environ.items() if k not in ("SEED", "RUN_TAG", "ALLOW_RESUME", "MAX_EPOCHS")}
+            script_body = "\n".join([
+                "set -euo pipefail",
+                f'REPO="{tmp}"',
+                cfg_block.group(1),
+                guard_block.group(1),
+                'echo "OUT=$OUTPUT_DIR|LOG=$LOG_DIR|SEED=$SEED|CLEAN_TAG=${CLEAN_RUN_TAG:-}|EPOCHS=$MAX_EPOCHS"',
+            ])
+
+            # 1) Mặc định (SEED=42, RUN_TAG rỗng) -> giữ nguyên LEARN_120
+            r_def = subprocess.run(["bash", "-c", script_body], env=clean_env, capture_output=True, text=True)
+            self.assertEqual(r_def.returncode, 0, r_def.stderr)
+            self.assertIn(f"OUT={tmp}/saved_models_55p/LEARN_120|LOG={tmp}/lightning_logs/LEARN_120|", r_def.stdout)
+            self.assertIn("EPOCHS=50", r_def.stdout)
+            self.assertIn("RUN_TAG:", r_def.stdout)
+
+            # 2) SEED=43, RUN_TAG rỗng -> giữ nguyên B3 (LEARN_120_seed43)
+            r_s43 = subprocess.run(["bash", "-c", script_body], env=dict(clean_env, SEED="43"), capture_output=True, text=True)
+            self.assertEqual(r_s43.returncode, 0, r_s43.stderr)
+            self.assertIn(f"OUT={tmp}/saved_models_55p/LEARN_120_seed43|LOG={tmp}/lightning_logs/LEARN_120_seed43|", r_s43.stdout)
+
+            # 3) SEED=43, RUN_TAG=e30 -> LEARN_120_seed43_e30 + in RUN_TAG
+            r_e30 = subprocess.run(
+                ["bash", "-c", script_body],
+                env=dict(clean_env, SEED="43", RUN_TAG="e30", MAX_EPOCHS="30"),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_e30.returncode, 0, r_e30.stderr)
+            self.assertIn(f"OUT={tmp}/saved_models_55p/LEARN_120_seed43_e30|LOG={tmp}/lightning_logs/LEARN_120_seed43_e30|", r_e30.stdout)
+            self.assertIn("EPOCHS=30", r_e30.stdout)
+            self.assertIn("e30", r_e30.stdout)
+
+            # 4) SEED=44, RUN_TAG=_e30 (có '_' đầu) -> chuẩn hóa thành LEARN_120_seed44_e30
+            r_lead = subprocess.run(
+                ["bash", "-c", script_body],
+                env=dict(clean_env, SEED="44", RUN_TAG="_e30"),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_lead.returncode, 0, r_lead.stderr)
+            self.assertIn(f"OUT={tmp}/saved_models_55p/LEARN_120_seed44_e30|LOG={tmp}/lightning_logs/LEARN_120_seed44_e30|", r_lead.stdout)
+
+            # 5) SEED=42, RUN_TAG=e30 -> LEARN_120_e30
+            r_42_tag = subprocess.run(
+                ["bash", "-c", script_body],
+                env=dict(clean_env, SEED="42", RUN_TAG="e30"),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_42_tag.returncode, 0, r_42_tag.stderr)
+            self.assertIn(f"OUT={tmp}/saved_models_55p/LEARN_120_e30|LOG={tmp}/lightning_logs/LEARN_120_e30|", r_42_tag.stdout)
+
+            # 6) Từ chối các giá trị RUN_TAG không hợp lệ
+            for bad_tag in (".", "..", "_", "_.", "_..", "../escape", "a/b", "bad tag", "e30$x"):
+                r_bad = subprocess.run(
+                    ["bash", "-c", script_body],
+                    env=dict(clean_env, SEED="43", RUN_TAG=bad_tag),
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(r_bad.returncode, 1, f"Phải từ chối RUN_TAG={bad_tag!r}, rc={r_bad.returncode}")
+                self.assertIn("[ERROR]", r_bad.stderr)
+
+            # 7) Cơ chế chặn ghi đè .ckpt & ALLOW_RESUME=1 hoạt động trong LEARN_120_seed43_e30
+            out_e30 = Path(tmp) / "saved_models_55p" / "LEARN_120_seed43_e30"
+            (out_e30 / "epoch=10.ckpt").write_text("x", encoding="utf-8")
+            r_blk = subprocess.run(
+                ["bash", "-c", script_body],
+                env=dict(clean_env, SEED="43", RUN_TAG="e30"),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_blk.returncode, 1)
+            (out_e30 / "last.ckpt").write_text("x", encoding="utf-8")
+            r_res = subprocess.run(
+                ["bash", "-c", script_body],
+                env=dict(clean_env, SEED="43", RUN_TAG="e30", ALLOW_RESUME="1"),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_res.returncode, 0, r_res.stderr)
+
+
+class TestTrainRegFormerMultiseedScripts(unittest.TestCase):
+    """[2026-12-12 B4] Kiểm thử TDD mẫu B1 (SEED + ALLOW_RESUME) trên train_regformer_la*.sh."""
+
+    REGFORMER_SCRIPTS = [
+        ("train_regformer_la.sh", "RegFormer_90"),
+        ("train_regformer_la_120.sh", "RegFormer_120"),
+    ]
+
+    def test_contract_seed_allow_resume_hyperparams_and_lint(self):
+        """Xác minh hợp đồng B1, giữ nguyên siêu tham số và bash -n / slurm_lint cho train_regformer_la*.sh."""
+        paths = []
+        for fname, _ in self.REGFORMER_SCRIPTS:
+            p = REPO_ROOT / "scripts" / fname
+            self.assertTrue(p.is_file(), f"Thiếu {p}")
+            c = p.read_text(encoding="utf-8")
+
+            self.assertIn('MAX_EPOCHS="${MAX_EPOCHS:-50}"', c)
+            self.assertIn('SEED="${SEED:-42}"', c)
+            self.assertRegex(c, r'case "\$SEED" in\s*\n?\s*42\|43\|44\)')
+            self.assertIn("_seed${SEED}", c)
+            self.assertIn('--seed "$SEED"', c)
+            self.assertIn("--seed ${SEED}", c)
+            self.assertNotIn("--seed 42", c, f"{fname} không được giữ cứng --seed 42")
+            self.assertIn('ALLOW_RESUME="${ALLOW_RESUME:-0}"', c)
+            self.assertIn('if [ "$ALLOW_RESUME" = "1" ]; then', c)
+            self.assertIn('--resume_ckpt "$RESUME_CKPT"', c)
+            self.assertEqual(c.count('RESUME_CKPT=$(find "$OUTPUT_DIR" -name "last.ckpt"'), 1)
+
+            # Bảo toàn toàn bộ siêu tham số RegFormer gốc
+            for flag in ("--n_iterations 14", "--feature_dim 48", "--window_size 8", "--lr 1e-4", "--batch_size 1"):
+                self.assertIn(flag, c, f"{fname} thiếu siêu tham số {flag}")
+
+            res_bash = subprocess.run(["bash", "-n", str(p)], capture_output=True, text=True)
+            self.assertEqual(res_bash.returncode, 0, res_bash.stderr)
+            paths.append(str(p))
+
+        if LINTER_PATH.is_file():
+            res_lint = subprocess.run(
+                [sys.executable, str(LINTER_PATH), "--profile", "hpc-uit", "--json", *paths],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res_lint.returncode, 0, res_lint.stdout + res_lint.stderr)
+            payload = json.loads(res_lint.stdout)
+            self.assertEqual(payload["failed"], 0)
+            for item in payload["results"]:
+                self.assertEqual(item["errors"], [])
+                self.assertEqual(item["warnings"], [])
+
+    def test_runtime_seed_isolation_and_allow_resume(self):
+        """Xác minh thực thi bash cho SEED=42/43/44, từ chối SEED=45 và ALLOW_RESUME=0/1."""
+        for fname, base_dir in self.REGFORMER_SCRIPTS:
+            c = (REPO_ROOT / "scripts" / fname).read_text(encoding="utf-8")
+            seed_block = re.search(r'(SEED="\$\{SEED:-42\}".*?esac)', c, re.DOTALL)
+            self.assertIsNotNone(seed_block, f"{fname} thiếu khối kiểm tra SEED")
+            dir_block = re.search(r'(OUTPUT_DIR=.*?mkdir -p "\$OUTPUT_DIR" "\$LOG_DIR")', c, re.DOTALL)
+            self.assertIsNotNone(dir_block, f"{fname} thiếu khối OUTPUT_DIR/LOG_DIR")
+            guard_block = re.search(r'(ALLOW_RESUME="\$\{ALLOW_RESUME:-0\}".*?^fi)\n', c, re.DOTALL | re.MULTILINE)
+            self.assertIsNotNone(guard_block, f"{fname} thiếu khối guard ALLOW_RESUME")
+
+            with tempfile.TemporaryDirectory() as tmp:
+                clean_env = {k: v for k, v in os.environ.items() if k not in ("SEED", "ALLOW_RESUME")}
+                script_body = "\n".join([
+                    "set -euo pipefail",
+                    f'REPO="{tmp}"',
+                    'ANGLE="90"' if fname == "train_regformer_la.sh" else 'ANGLE="120"',
+                    seed_block.group(1),
+                    dir_block.group(1),
+                    guard_block.group(1),
+                    'echo "OUT=$OUTPUT_DIR|LOG=$LOG_DIR|SEED=$SEED|EXTRA=${EXTRA_ARGS[*]:-}"',
+                ])
+
+                r42 = subprocess.run(["bash", "-c", script_body], env=clean_env, capture_output=True, text=True)
+                self.assertEqual(r42.returncode, 0, r42.stderr)
+                self.assertIn(f"OUT={tmp}/saved_models_55p/{base_dir}|LOG={tmp}/lightning_logs/{base_dir}|", r42.stdout)
+                self.assertNotIn("_seed42", r42.stdout)
+
+                for seed in ("43", "44"):
+                    rs = subprocess.run(["bash", "-c", script_body], env=dict(clean_env, SEED=seed), capture_output=True, text=True)
+                    self.assertEqual(rs.returncode, 0, rs.stderr)
+                    self.assertIn(f"OUT={tmp}/saved_models_55p/{base_dir}_seed{seed}|", rs.stdout)
+                    self.assertIn(f"LOG={tmp}/lightning_logs/{base_dir}_seed{seed}|", rs.stdout)
+
+                r_bad = subprocess.run(["bash", "-c", script_body], env=dict(clean_env, SEED="45"), capture_output=True, text=True)
+                self.assertEqual(r_bad.returncode, 1)
+
+                out_s43 = Path(tmp) / "saved_models_55p" / f"{base_dir}_seed43"
+                (out_s43 / "epoch=05.ckpt").write_text("x", encoding="utf-8")
+                r_blk = subprocess.run(["bash", "-c", script_body], env=dict(clean_env, SEED="43"), capture_output=True, text=True)
+                self.assertEqual(r_blk.returncode, 1)
+
+                r_nolast = subprocess.run(
+                    ["bash", "-c", script_body],
+                    env=dict(clean_env, SEED="43", ALLOW_RESUME="1"),
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(r_nolast.returncode, 1)
+
+                last_ckpt = out_s43 / "last.ckpt"
+                last_ckpt.write_text("x", encoding="utf-8")
+                r_res = subprocess.run(
+                    ["bash", "-c", script_body],
+                    env=dict(clean_env, SEED="43", ALLOW_RESUME="1"),
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(r_res.returncode, 0, r_res.stderr)
+                self.assertIn(f"--resume_ckpt {last_ckpt}", r_res.stdout)
+
+
+class TestStatsExt40MultiseedMigration(unittest.TestCase):
+    """[2026-12-12 B4 §5] Kiểm thử script thống kê scripts/analysis/stats_ext40_multiseed.py."""
+
+    STATS_SCRIPT = REPO_ROOT / "scripts" / "analysis" / "stats_ext40_multiseed.py"
+    LAB_EXP_DIR = WORKSPACE_ROOT / ".lab" / "20261207-extended-test" / "experiments"
+    LAB_RUN_DIR = WORKSPACE_ROOT / ".lab" / "20261207-extended-test"
+
+    def test_script_exists_compiles_and_no_hardcoded_lab_or_home_paths(self):
+        """Xác minh script tồn tại, biên dịch hợp lệ, có cờ --repo-root/--out và không hardcode /home/ hay .lab/."""
+        self.assertTrue(self.STATS_SCRIPT.is_file(), f"Thiếu {self.STATS_SCRIPT}")
+        res = subprocess.run([sys.executable, "-m", "py_compile", str(self.STATS_SCRIPT)], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+        src = self.STATS_SCRIPT.read_text(encoding="utf-8")
+        active_code = "\n".join(ln for ln in src.splitlines() if ln.strip() and not ln.strip().startswith("#"))
+        self.assertNotIn("/home/", active_code)
+        self.assertIn("--repo-root", src)
+        self.assertIn("--out", src)
+        self.assertIn("patients-new-40.csv", src)
+        self.assertIn("patients-used-60.csv", src)
+
+    def test_standalone_execution_graceful_missing_logs_and_exact_csv_match(self):
+        """Chạy độc lập với bản sao repo tạm (thiếu log 262088/276245), xác minh exit 0 và khớp từng byte với .lab/stats-*.csv."""
+        self.assertTrue(self.STATS_SCRIPT.is_file(), f"Thiếu {self.STATS_SCRIPT}")
+        p40_lab = self.LAB_RUN_DIR / "patients-new-40.csv"
+        p60_lab = self.LAB_RUN_DIR / "patients-used-60.csv"
+        p40_repo = REPO_ROOT / "reports" / "hpc-uit-ext40" / "patients-new-40.csv"
+        p60_repo = REPO_ROOT / "reports" / "hpc-uit-ext40" / "patients-used-60.csv"
+
+        src_p40 = p40_repo if p40_repo.is_file() else p40_lab
+        src_p60 = p60_repo if p60_repo.is_file() else p60_lab
+        if not (src_p40.is_file() and src_p60.is_file()):
+            self.skipTest("Thiếu patients-new-40.csv / patients-used-60.csv để kiểm thử tích hợp")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            fake_repo = tmp_path / "repo"
+            out_dir = tmp_path / "out_stats"
+
+            # Tạo cây reports/ trong repo tạm (không ghi vào reports/ của repo thật)
+            (fake_repo / "reports" / "hpc-uit-ext40").mkdir(parents=True)
+            for fname in ("ext40_all12_per_slice_results.csv",):
+                os.symlink(REPO_ROOT / "reports" / "hpc-uit-ext40" / fname, fake_repo / "reports" / "hpc-uit-ext40" / fname)
+            shutil.copy2(src_p40, fake_repo / "reports" / "hpc-uit-ext40" / "patients-new-40.csv")
+            shutil.copy2(src_p60, fake_repo / "reports" / "hpc-uit-ext40" / "patients-used-60.csv")
+
+            os.symlink(REPO_ROOT / "reports" / "hpc-uit-b3-multiseed", fake_repo / "reports" / "hpc-uit-b3-multiseed")
+            os.symlink(REPO_ROOT / "reports" / "hpc-uit-55p", fake_repo / "reports" / "hpc-uit-55p")
+
+            # Chỉ gắn 4 log có trong repo; cố ý bỏ thiếu 262088 và 276245 để kiểm tra xử lý mượt
+            (fake_repo / "scripts" / "output-hpc-uit").mkdir(parents=True)
+            for sub in ("test_ext40_hpcuit", "test_b3_multiseed_hpcuit", "test_wave_c_120_hpcuit", "test_benchmark_hpcuit"):
+                os.symlink(REPO_ROOT / "scripts" / "output-hpc-uit" / sub, fake_repo / "scripts" / "output-hpc-uit" / sub)
+
+            res = subprocess.run(
+                [sys.executable, str(self.STATS_SCRIPT), "--repo-root", str(fake_repo), "--out", str(out_dir)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, f"STDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}")
+
+            expected_stat_csvs = [
+                "stats-ext40-12groups.csv",
+                "stats-ext40-patient-means.csv",
+                "stats-partA-tests.csv",
+                "stats-partA-vendor.csv",
+                "stats-partB-exploratory-seedavg-wilcoxon.csv",
+                "stats-partB-patient-means.csv",
+                "stats-partB-per-seed.csv",
+                "stats-partB-seed-deltas.csv",
+                "stats-partB-seed-summary.csv",
+                "stats-sanity-groups.csv",
+            ]
+            for csv_name in expected_stat_csvs:
+                gen_p = out_dir / csv_name
+                self.assertTrue(gen_p.is_file(), f"Thiếu tệp đầu ra {csv_name}")
+                if self.LAB_EXP_DIR.is_dir():
+                    ref_p = self.LAB_EXP_DIR / csv_name
+                    self.assertTrue(ref_p.is_file(), f"Thiếu tệp đối chiếu {ref_p}")
+                    import pandas as pd  # noqa: WPS433
+
+                    try:
+                        import scipy  # type: ignore # noqa: F401
+                        has_scipy = True
+                    except Exception:
+                        has_scipy = False
+
+                    if pd.__version__ == "3.1.2" and has_scipy:
+                        self.assertEqual(
+                            gen_p.read_bytes(),
+                            ref_p.read_bytes(),
+                            f"Nội dung {csv_name} không khớp từng byte với {ref_p}",
+                        )
+                    else:
+                        # Khi chạy trên phiên bản pandas khác (vd 3.0.6 trên Python 3.14) hoặc thiếu scipy,
+                        # đối chiếu toàn bộ cấu trúc, cột phi-số và sai số dấu phẩy động <= 1e-12
+                        df_gen = pd.read_csv(gen_p)
+                        df_ref = pd.read_csv(ref_p)
+                        self.assertEqual(list(df_gen.columns), list(df_ref.columns), csv_name)
+                        self.assertEqual(len(df_gen), len(df_ref), csv_name)
+                        for col in df_gen.columns:
+                            if col == "scipy_check" and not has_scipy:
+                                self.assertTrue((df_gen[col] == "scipy not available").all())
+                            elif pd.api.types.is_numeric_dtype(df_ref[col]):
+                                import numpy as np
+                                np.testing.assert_allclose(
+                                    df_gen[col].to_numpy(dtype=float),
+                                    df_ref[col].to_numpy(dtype=float),
+                                    rtol=1e-12,
+                                    atol=1e-12,
+                                    err_msg=f"Sai lệch số học ở {csv_name}:{col}",
+                                )
+                            else:
+                                self.assertEqual(
+                                    df_gen[col].fillna("").astype(str).tolist(),
+                                    df_ref[col].fillna("").astype(str).tolist(),
+                                    f"Sai lệch cột chuỗi ở {csv_name}:{col}",
+                                )
+
+            # Kiểm tra mọi kiểm tra hợp lệ đều PASS ngay cả khi thiếu 262088/276245
+            import pandas as pd
+            checks_df = pd.read_csv(out_dir / "stats-sanity-checks.csv")
+            self.assertTrue((checks_df["result"] == "PASS").all(), checks_df.to_string())
+            logcheck_df = pd.read_csv(out_dir / "stats-sanity-logcheck.csv")
+            self.assertEqual(len(logcheck_df), 31)
+
+            # Nếu có sẵn 262088.out và 276245.out trong .lab, kiểm tra kịch bản đặt chúng vào scripts/output-hpc-uit/
+            log_262 = WORKSPACE_ROOT / ".lab" / "20261130-solar-rootcause" / "metrics" / "262088.out"
+            log_276 = WORKSPACE_ROOT / ".lab" / "20261026-restart-intake" / "metrics" / "276245.out"
+            if log_262.is_file() and log_276.is_file():
+                out_dir_full = tmp_path / "out_stats_full"
+                (fake_repo / "scripts" / "output-hpc-uit" / "test_solar_v2_hpcuit" / "log").mkdir(parents=True)
+                (fake_repo / "scripts" / "output-hpc-uit" / "rescore_test_ssimfp64_hpcuit" / "log").mkdir(parents=True)
+                os.symlink(log_262, fake_repo / "scripts" / "output-hpc-uit" / "test_solar_v2_hpcuit" / "log" / "262088.out")
+                os.symlink(log_276, fake_repo / "scripts" / "output-hpc-uit" / "rescore_test_ssimfp64_hpcuit" / "log" / "276245.out")
+                res_full = subprocess.run(
+                    [sys.executable, str(self.STATS_SCRIPT), "--repo-root", str(fake_repo), "--out", str(out_dir_full)],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(res_full.returncode, 0, res_full.stderr)
+                self.assertEqual(len(pd.read_csv(out_dir_full / "stats-sanity-logcheck.csv")), 40)
 
 
 if __name__ == "__main__":

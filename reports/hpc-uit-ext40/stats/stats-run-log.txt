@@ -1,0 +1,228 @@
+# stats_ext40_multiseed.py run log
+python 3.12.13, numpy 2.5.5, pandas 3.1.2
+scipy 1.18.1 (cross-check only)
+[INFO] Bỏ qua tệp log không tồn tại trên đĩa: scripts/output-hpc-uit/test_solar_v2_hpcuit/log/262088.out (hpc-uit:262088)
+[INFO] Bỏ qua tệp log không tồn tại trên đĩa: scripts/output-hpc-uit/rescore_test_ssimfp64_hpcuit/log/276245.out (hpc-uit:276245)
+          input                                                             path                              md5                                      provenance
+    ext40_all12          reports/hpc-uit-ext40/ext40_all12_per_slice_results.csv d195cfdcbc368219c573689f51d1ccf6                                  hpc-uit:348780
+        b3_aapm       reports/hpc-uit-b3-multiseed/b3_aapm_per_slice_results.csv 630738b9687083c4c15a0b11f178ba5a                                  hpc-uit:355925
+       b3_ext40      reports/hpc-uit-b3-multiseed/b3_ext40_per_slice_results.csv 4a13310bce2aa7c4426863030da5e014                                  hpc-uit:355925
+         old_v2 reports/hpc-uit-55p/solar_v2_test_per_slice_results_ssimfp64.csv a7c30a565c867841774a14e714dc8912 hpc-uit:276245 (SSIM); PSNR/RMSE hpc-uit:262088
+   old_wavec120    reports/hpc-uit-55p/wave_c_120_per_slice_results_ssimfp64.csv 72c972ca8b5d22b047953ea902d3cf98 hpc-uit:276245 (SSIM); PSNR/RMSE hpc-uit:142523
+      old_bench     reports/hpc-uit-55p/benchmark_per_slice_results_ssimfp64.csv b998be7e3ff2431a2c32e9bf23542cd4 hpc-uit:276245 (SSIM); PSNR/RMSE hpc-uit:136448
+ patients_new40                        reports/hpc-uit-ext40/patients-new-40.csv 419f42458f0fc22e5b267451e2a89b1c                                               -
+patients_used60                       reports/hpc-uit-ext40/patients-used-60.csv 4c09743690e3f081b6cbd42734211b56                                               -
+     log_348780          scripts/output-hpc-uit/test_ext40_hpcuit/log/348780.out e3927d164744ba77a65645cbc303cde1                                  hpc-uit:348780
+     log_355925   scripts/output-hpc-uit/test_b3_multiseed_hpcuit/log/355925.out cc132335f5a6fb4edc09fb90766e7f49                                  hpc-uit:355925
+     log_142523     scripts/output-hpc-uit/test_wave_c_120_hpcuit/log/142523.out 76b5187a0ab5fe8f17b9acb123e33486                                  hpc-uit:142523
+     log_136448      scripts/output-hpc-uit/test_benchmark_hpcuit/log/136448.out 341aa470bc88d79cfb5cacf3743f0151                                  hpc-uit:136448
+      source                     method  angle  rows  patients  nan_inf job_ids  slice_idx_min  slice_idx_max  dup_keys
+ ext40_all12                  DuDoTrans     90  5935        40        0  348780              1            223         0
+ ext40_all12                  DuDoTrans    120  5935        40        0  348780              1            223         0
+ ext40_all12                        FBP     90  5935        40        0  348780              0            222         0
+ ext40_all12                        FBP    120  5935        40        0  348780              0            222         0
+ ext40_all12                      LEARN    120  5935        40        0  348780              1            223         0
+ ext40_all12             LEARN_90_rerun     90  5935        40        0  348780              1            223         0
+ ext40_all12                  RegFormer     90  5935        40        0  348780              1            223         0
+ ext40_all12                  RegFormer    120  5935        40        0  348780              1            223         0
+ ext40_all12            SOLAR_DualMamba     90  5935        40        0  348780              1            223         0
+ ext40_all12            SOLAR_DualMamba    120  5935        40        0  348780              1            223         0
+ ext40_all12        SOLAR_DualMamba_v2F     90  5935        40        0  348780              1            223         0
+ ext40_all12        SOLAR_DualMamba_v2F    120  5935        40        0  348780              1            223         0
+    b3_ext40      LEARN_90_rerun_seed43     90  5935        40        0  355925              1            223         0
+    b3_ext40      LEARN_90_rerun_seed44     90  5935        40        0  355925              1            223         0
+    b3_ext40               LEARN_seed43    120  5935        40        0  355925              1            223         0
+    b3_ext40               LEARN_seed44    120  5935        40        0  355925              1            223         0
+    b3_ext40 SOLAR_DualMamba_v2F_seed43     90  5935        40        0  355925              1            223         0
+    b3_ext40 SOLAR_DualMamba_v2F_seed43    120  5935        40        0  355925              1            223         0
+    b3_ext40 SOLAR_DualMamba_v2F_seed44     90  5935        40        0  355925              1            223         0
+    b3_ext40 SOLAR_DualMamba_v2F_seed44    120  5935        40        0  355925              1            223         0
+     b3_aapm      LEARN_90_rerun_seed43     90   757         4        0  355925              1            210         0
+     b3_aapm      LEARN_90_rerun_seed44     90   757         4        0  355925              1            210         0
+     b3_aapm               LEARN_seed43    120   757         4        0  355925              1            210         0
+     b3_aapm               LEARN_seed44    120   757         4        0  355925              1            210         0
+     b3_aapm SOLAR_DualMamba_v2F_seed43     90   757         4        0  355925              1            210         0
+     b3_aapm SOLAR_DualMamba_v2F_seed43    120   757         4        0  355925              1            210         0
+     b3_aapm SOLAR_DualMamba_v2F_seed44     90   757         4        0  355925              1            210         0
+     b3_aapm SOLAR_DualMamba_v2F_seed44    120   757         4        0  355925              1            210         0
+      old_v2             LEARN_90_rerun     90   757         4        0  276245              1            210         0
+      old_v2        SOLAR_DualMamba_v2F     90   757         4        0  276245              1            210         0
+      old_v2        SOLAR_DualMamba_v2F    120   757         4        0  276245              1            210         0
+old_wavec120                  DuDoTrans    120   757         4        0  276245              1            210         0
+old_wavec120                      LEARN    120   757         4        0  276245              1            210         0
+old_wavec120                  RegFormer    120   757         4        0  276245              1            210         0
+old_wavec120            SOLAR_DualMamba    120   757         4        0  276245              1            210         0
+   old_bench                  DuDoTrans     90   757         4        0  276245              1            210         0
+   old_bench                  DuDoTrans    120   757         4        0  276245              1            210         0
+   old_bench                      LEARN     90   757         4        0  276245              1            210         0
+   old_bench                      LEARN    120   757         4        0  276245              1            210         0
+   old_bench                  RegFormer     90   757         4        0  276245              1            210         0
+   old_bench                  RegFormer    120   757         4        0  276245              1            210         0
+   old_bench            SOLAR_DualMamba     90   757         4        0  276245              1            210         0
+   old_bench            SOLAR_DualMamba    120   757         4        0  276245              1            210         0
+[PASS] row counts per group: 43 groups; ext40 groups 5935 rows each, old-cohort groups 757 rows each
+[PASS] ext40_all12 has 12 groups: 12 groups
+[PASS] B3 files have 8 groups each: 8 + 8
+[PASS] 0 NaN/Inf: 0 non-finite values across all groups read
+[PASS] 0 duplicate (patient, slice_idx) keys: 0
+[PASS] job_id column matches expected job: ext40_all12=348780, B3=355925, 55p ssimfp64 files=276245 (rescore job)
+[PASS] ext40 patient IDs == patients-new-40.csv: 40 in 348780, 40 in 355925, 40 in list
+[PASS] no ext40 patient in patients-used-60.csv: overlap = []; used-60 has 60 rows
+[PASS] old cohort = 4 test patients of patients-used-60.csv: used-60 test split = ['L058', 'L064', 'L094', 'L107']
+[PASS] vendor split GE 21 / Siemens 19: {'GE': 21, 'Siemens': 19}
+[PASS] ext40 per-patient slice counts identical across 20 groups and == patients-new-40.csv n_slices: 20 groups x 40 patients; total 5935 slices
+[PASS] old-cohort per-patient slice counts identical across groups (210/209/136/202): 23 groups; L058=210, L064=209, L094=136, L107=202
+[PASS] ext40 slice keys align across methods after per-file offset: offsets 0, 1; per patient contiguous 0..n-1 after offset. Raw slice_idx: FBP starts at 0, DL models in 348780 start at 1, B3 (355925) starts at 1
+[PASS] old-cohort slice keys align (B3 aapm vs seed-42 ssimfp64 CSVs): offsets 1; per patient contiguous 0..n-1 after offset. B3 aapm starts at 1; seed-42 ssimfp64 DL CSVs also start at 1: same convention, offset matters only for per-slice pairing, not for patient means
+[PASS] ext40: per-slice alignment evidence (v2-F 90 deg seed 42 vs 43, within-patient-centred PSNR r): r(aligned) = 0.9625, r(shifted by 5 slices) = 0.8034
+[PASS] old4: per-slice alignment evidence (v2-F 90 deg seed 42 vs 43, within-patient-centred PSNR r): r(aligned) = 0.9721, r(shifted by 5 slices) = 0.0440
+[PASS] seed-42 LEARN 120 rows identical in benchmark_*_ssimfp64 and wave_c_120_*_ssimfp64 (same ckpt epoch=27-val_psnr=35.9203): max |diff| = 0.0
+[PASS] seed-42 old-cohort rows reproduce thesis main table means (ch5 Tables 5.1/5.2: v2-F, LEARN, RegFormer, PSNR and SSIM): max |diff| = 4.50e-05 (table printed to 4 decimals)
+ found  patients  n_match  maxdiff_psnr  maxdiff_ssim  maxdiff_rmse                 label                     method  angle            log        metrics
+     1        40     True      0.000050      0.000049  4.912433e-07          ext40 seed42                        FBP     90 hpc-uit:348780 psnr,ssim,rmse
+     1        40     True      0.000050      0.000051  5.343137e-07          ext40 seed42                  DuDoTrans     90 hpc-uit:348780 psnr,ssim,rmse
+     1        40     True      0.000050      0.000048  4.394904e-07          ext40 seed42             LEARN_90_rerun     90 hpc-uit:348780 psnr,ssim,rmse
+     1        40     True      0.000048      0.000053  4.970414e-07          ext40 seed42                  RegFormer     90 hpc-uit:348780 psnr,ssim,rmse
+     1        40     True      0.000047      0.000047  5.000000e-07          ext40 seed42            SOLAR_DualMamba     90 hpc-uit:348780 psnr,ssim,rmse
+     1        40     True      0.000053      0.000051  5.357143e-07          ext40 seed42        SOLAR_DualMamba_v2F     90 hpc-uit:348780 psnr,ssim,rmse
+     1        40     True      0.000050      0.000049  4.943861e-07          ext40 seed42                        FBP    120 hpc-uit:348780 psnr,ssim,rmse
+     1        40     True      0.000049      0.000048  5.374150e-07          ext40 seed42                  DuDoTrans    120 hpc-uit:348780 psnr,ssim,rmse
+     1        40     True      0.000050      0.000047  4.965986e-07          ext40 seed42                      LEARN    120 hpc-uit:348780 psnr,ssim,rmse
+     1        40     True      0.000050      0.000050  5.129870e-07          ext40 seed42                  RegFormer    120 hpc-uit:348780 psnr,ssim,rmse
+     1        40     True      0.000049      0.000054  5.069444e-07          ext40 seed42            SOLAR_DualMamba    120 hpc-uit:348780 psnr,ssim,rmse
+     1        40     True      0.000052      0.000049  4.890511e-07          ext40 seed42        SOLAR_DualMamba_v2F    120 hpc-uit:348780 psnr,ssim,rmse
+     1        40     True      0.000052      0.000055  4.803922e-07              ext40 B3      LEARN_90_rerun_seed43     90 hpc-uit:355925 psnr,ssim,rmse
+     1        40     True      0.000051      0.000055  5.061728e-07              ext40 B3      LEARN_90_rerun_seed44     90 hpc-uit:355925 psnr,ssim,rmse
+     1        40     True      0.000051      0.000050  5.069444e-07              ext40 B3               LEARN_seed43    120 hpc-uit:355925 psnr,ssim,rmse
+     1        40     True      0.000052      0.000049  4.935897e-07              ext40 B3               LEARN_seed44    120 hpc-uit:355925 psnr,ssim,rmse
+     1        40     True      0.000051      0.000047  5.064935e-07              ext40 B3 SOLAR_DualMamba_v2F_seed43     90 hpc-uit:355925 psnr,ssim,rmse
+     1        40     True      0.000051      0.000049  4.967742e-07              ext40 B3 SOLAR_DualMamba_v2F_seed43    120 hpc-uit:355925 psnr,ssim,rmse
+     1        40     True      0.000049      0.000052  4.967742e-07              ext40 B3 SOLAR_DualMamba_v2F_seed44     90 hpc-uit:355925 psnr,ssim,rmse
+     1        40     True      0.000048      0.000048  5.234899e-07              ext40 B3 SOLAR_DualMamba_v2F_seed44    120 hpc-uit:355925 psnr,ssim,rmse
+     1         4     True      0.000040      0.000042  3.970588e-07               old4 B3      LEARN_90_rerun_seed43     90 hpc-uit:355925 psnr,ssim,rmse
+     1         4     True      0.000031      0.000046  4.019139e-07               old4 B3      LEARN_90_rerun_seed44     90 hpc-uit:355925 psnr,ssim,rmse
+     1         4     True      0.000040      0.000024  2.647059e-07               old4 B3               LEARN_seed43    120 hpc-uit:355925 psnr,ssim,rmse
+     1         4     True      0.000026      0.000038  2.428571e-07               old4 B3               LEARN_seed44    120 hpc-uit:355925 psnr,ssim,rmse
+     1         4     True      0.000013      0.000029  4.264706e-07               old4 B3 SOLAR_DualMamba_v2F_seed43     90 hpc-uit:355925 psnr,ssim,rmse
+     1         4     True      0.000028      0.000021  4.162679e-07               old4 B3 SOLAR_DualMamba_v2F_seed43    120 hpc-uit:355925 psnr,ssim,rmse
+     1         4     True      0.000033      0.000045  4.852941e-07               old4 B3 SOLAR_DualMamba_v2F_seed44     90 hpc-uit:355925 psnr,ssim,rmse
+     1         4     True      0.000036      0.000049  1.336634e-07               old4 B3 SOLAR_DualMamba_v2F_seed44    120 hpc-uit:355925 psnr,ssim,rmse
+     1         4     True      0.000038           NaN  2.631579e-07 old4 seed42 PSNR/RMSE                      LEARN    120 hpc-uit:142523      psnr,rmse
+     1         4     True      0.000041           NaN  4.880383e-07 old4 seed42 PSNR/RMSE                  RegFormer     90 hpc-uit:136448      psnr,rmse
+     1         4     True      0.000050           NaN  4.619048e-07 old4 seed42 PSNR/RMSE                  RegFormer    120 hpc-uit:142523      psnr,rmse
+[PASS] CSV patient means reproduce the per-patient tables printed in the job logs (tol 1.5e-4 dB / 1.5e-4 / 1.5e-6): 31 comparisons; failures: none
+
+## Analysis 1 -- Part A, ext40, seed 42, hpc-uit:348780
+ angle                 method patients  n  psnr_mean  psnr_sd  ssim_mean  ssim_sd  rmse_mean  rmse_sd     provenance
+    90                    FBP      all 40  12.093990 0.343349   0.593787 0.101457   0.314214 0.028033 hpc-uit:348780
+    90              DuDoTrans      all 40  22.462130 0.868205   0.714823 0.022603   0.089819 0.009958 hpc-uit:348780
+    90 LEARN (LEARN_90_rerun)      all 40  32.985592 1.784488   0.923148 0.014733   0.022573 0.004571 hpc-uit:348780
+    90              RegFormer      all 40  32.373096 1.544995   0.895320 0.019487   0.024270 0.004092 hpc-uit:348780
+    90               SOLAR v1      all 40  32.047301 1.458350   0.881992 0.018659   0.025050 0.004034 hpc-uit:348780
+    90             SOLAR v2-F      all 40  33.600515 1.830152   0.931128 0.018075   0.021106 0.004186 hpc-uit:348780
+   120                    FBP      all 40  13.424638 0.675490   0.619902 0.092226   0.246207 0.034519 hpc-uit:348780
+   120              DuDoTrans      all 40  25.333777 0.621427   0.752259 0.022425   0.060517 0.004800 hpc-uit:348780
+   120                  LEARN      all 40  36.640118 1.675080   0.955028 0.008731   0.014692 0.002763 hpc-uit:348780
+   120              RegFormer      all 40  36.879940 1.843382   0.961883 0.012216   0.014421 0.002936 hpc-uit:348780
+   120               SOLAR v1      all 40  34.512539 1.272471   0.911294 0.019220   0.018814 0.002702 hpc-uit:348780
+   120             SOLAR v2-F      all 40  37.590684 1.876665   0.961920 0.009057   0.013332 0.002702 hpc-uit:348780
+metric  angle                    comparison  delta_mean  boot_ci_lo  boot_ci_hi        p_raw       p_holm  wins  ties  losses wilcoxon_method                     scipy_check
+  psnr     90 v2-F - LEARN (LEARN_90_rerun)    0.614923    0.501398    0.735665 1.818989e-11 1.818989e-11    38     0       2           exact scipy exact p=1.81899e-11 MATCH
+  psnr     90              v2-F - RegFormer    1.227419    1.091847    1.363252 1.818989e-12 7.275958e-12    40     0       0           exact scipy exact p=1.81899e-12 MATCH
+  psnr    120                  v2-F - LEARN    0.950566    0.798718    1.100554 3.637979e-12 1.091394e-11    39     0       1           exact scipy exact p=3.63798e-12 MATCH
+  psnr    120              v2-F - RegFormer    0.710743    0.609189    0.812104 5.456968e-12 1.091394e-11    39     0       1           exact scipy exact p=5.45697e-12 MATCH
+  ssim     90 v2-F - LEARN (LEARN_90_rerun)    0.007980    0.004638    0.011227 7.984068e-04 1.596814e-03    23     0      17           exact scipy exact p=0.000798407 MATCH
+  ssim     90              v2-F - RegFormer    0.035808    0.027281    0.044153 1.818989e-12 7.275958e-12    40     0       0           exact scipy exact p=1.81899e-12 MATCH
+  ssim    120                  v2-F - LEARN    0.006892    0.005337    0.008499 1.273293e-10 3.819878e-10    38     0       2           exact scipy exact p=1.27329e-10 MATCH
+  ssim    120              v2-F - RegFormer    0.000037   -0.000894    0.001358 6.026949e-02 6.026949e-02    15     0      25           exact   scipy exact p=0.0602695 MATCH
+  rmse     90 v2-F - LEARN (LEARN_90_rerun)   -0.001468   -0.001892   -0.001129 3.456080e-11 5.093170e-11    38     0       2           exact scipy exact p=3.45608e-11 MATCH
+  rmse     90              v2-F - RegFormer   -0.003165   -0.003505   -0.002847 1.818989e-12 7.275958e-12    40     0       0           exact scipy exact p=1.81899e-12 MATCH
+  rmse    120                  v2-F - LEARN   -0.001360   -0.001629   -0.001109 2.546585e-11 5.093170e-11    38     0       2           exact scipy exact p=2.54659e-11 MATCH
+  rmse    120              v2-F - RegFormer   -0.001090   -0.001304   -0.000900 9.094947e-12 2.728484e-11    38     0       2           exact scipy exact p=9.09495e-12 MATCH
+
+## Analysis 2 -- Part B, seeds 42/43/44
+cohort  angle      model  seed  n_patients  psnr_mean  psnr_sd_patients  ssim_mean  ssim_sd_patients  rmse_mean  rmse_sd_patients                                    provenance
+  old4     90 SOLAR v2-F    42           4  31.599792          2.164360   0.913939          0.018953   0.026724          0.006458 PSNR/RMSE hpc-uit:262088; SSIM hpc-uit:276245
+  old4     90 SOLAR v2-F    43           4  31.240181          2.138150   0.903833          0.019481   0.027848          0.006747                                hpc-uit:355925
+  old4     90 SOLAR v2-F    44           4  31.670505          2.153581   0.911733          0.013428   0.026511          0.006526                                hpc-uit:355925
+  old4     90      LEARN    42           4  31.046385          2.145457   0.911268          0.012345   0.028325          0.006972 PSNR/RMSE hpc-uit:262088; SSIM hpc-uit:276245
+  old4     90      LEARN    43           4  31.370501          2.120239   0.916292          0.015177   0.027371          0.006750                                hpc-uit:355925
+  old4     90      LEARN    44           4  29.766101          1.775718   0.891045          0.014127   0.032699          0.006555                                hpc-uit:355925
+  old4     90  RegFormer    42           4  30.647570          1.772586   0.895762          0.012589   0.029510          0.006056 PSNR/RMSE hpc-uit:136448; SSIM hpc-uit:276245
+  old4    120 SOLAR v2-F    42           4  35.711400          2.267863   0.952915          0.010010   0.016567          0.003930 PSNR/RMSE hpc-uit:262088; SSIM hpc-uit:276245
+  old4    120 SOLAR v2-F    43           4  35.628576          2.233181   0.952836          0.008636   0.016738          0.004019                                hpc-uit:355925
+  old4    120 SOLAR v2-F    44           4  35.617712          2.126348   0.953321          0.009086   0.016701          0.003924                                hpc-uit:355925
+  old4    120      LEARN    42           4  34.880478          1.918300   0.946878          0.006761   0.018088          0.003850 PSNR/RMSE hpc-uit:142523; SSIM hpc-uit:276245
+  old4    120      LEARN    43           4  35.214905          2.079207   0.951015          0.008533   0.017502          0.004144                                hpc-uit:355925
+  old4    120      LEARN    44           4  35.525543          2.257664   0.955727          0.010466   0.016972          0.004068                                hpc-uit:355925
+  old4    120  RegFormer    42           4  34.867132          2.048738   0.950645          0.010209   0.018234          0.003953 PSNR/RMSE hpc-uit:142523; SSIM hpc-uit:276245
+ ext40     90 SOLAR v2-F    42          40  33.600515          1.830152   0.931128          0.018075   0.021106          0.004186                                hpc-uit:348780
+ ext40     90 SOLAR v2-F    43          40  33.137253          1.749538   0.920000          0.014953   0.022212          0.004200                                hpc-uit:355925
+ ext40     90 SOLAR v2-F    44          40  33.607329          1.845577   0.926546          0.015663   0.021039          0.004267                                hpc-uit:355925
+ ext40     90      LEARN    42          40  32.985592          1.784488   0.923148          0.014733   0.022573          0.004571                                hpc-uit:348780
+ ext40     90      LEARN    43          40  33.399748          1.932246   0.930966          0.015089   0.021569          0.004685                                hpc-uit:355925
+ ext40     90      LEARN    44          40  31.342541          1.597241   0.901292          0.013528   0.027231          0.004825                                hpc-uit:355925
+ ext40     90  RegFormer    42          40  32.373096          1.544995   0.895320          0.019487   0.024270          0.004092                                hpc-uit:348780
+ ext40    120 SOLAR v2-F    42          40  37.590684          1.876665   0.961920          0.009057   0.013332          0.002702                                hpc-uit:348780
+ ext40    120 SOLAR v2-F    43          40  37.615397          1.824255   0.960170          0.007973   0.013237          0.002617                                hpc-uit:355925
+ ext40    120 SOLAR v2-F    44          40  37.784524          1.872577   0.962470          0.008289   0.012981          0.002625                                hpc-uit:355925
+ ext40    120      LEARN    42          40  36.640118          1.675080   0.955028          0.008731   0.014692          0.002763                                hpc-uit:348780
+ ext40    120      LEARN    43          40  37.072130          1.712749   0.959154          0.009790   0.014040          0.002707                                hpc-uit:355925
+ ext40    120      LEARN    44          40  37.573477          1.974689   0.966220          0.011473   0.013326          0.002944                                hpc-uit:355925
+ ext40    120  RegFormer    42          40  36.879940          1.843382   0.961883          0.012216   0.014421          0.002936                                hpc-uit:348780
+cohort  angle metric         seed  delta_v2f_minus_learn v2f_wins_seed  patient_wins  patient_ties  n_patients  delta_sd_3seeds_ddof1 seeds_v2f_wins
+  old4     90   psnr           42               0.553407          True           4.0           0.0         4.0                    NaN            NaN
+  old4     90   psnr           43              -0.130319         False           1.0           0.0         4.0                    NaN            NaN
+  old4     90   psnr           44               1.904404          True           4.0           0.0         4.0                    NaN            NaN
+  old4     90   psnr mean+/-sd(3)               0.775831           NaN           NaN           NaN         NaN               1.035436            2/3
+  old4     90   ssim           42               0.002671          True           2.0           0.0         4.0                    NaN            NaN
+  old4     90   ssim           43              -0.012459         False           0.0           0.0         4.0                    NaN            NaN
+  old4     90   ssim           44               0.020689          True           4.0           0.0         4.0                    NaN            NaN
+  old4     90   ssim mean+/-sd(3)               0.003634           NaN           NaN           NaN         NaN               0.016595            2/3
+  old4     90   rmse           42              -0.001601          True           4.0           0.0         4.0                    NaN            NaN
+  old4     90   rmse           43               0.000478         False           0.0           0.0         4.0                    NaN            NaN
+  old4     90   rmse           44              -0.006187          True           4.0           0.0         4.0                    NaN            NaN
+  old4     90   rmse mean+/-sd(3)              -0.002437           NaN           NaN           NaN         NaN               0.003410            2/3
+  old4    120   psnr           42               0.830922          True           4.0           0.0         4.0                    NaN            NaN
+  old4    120   psnr           43               0.413671          True           4.0           0.0         4.0                    NaN            NaN
+  old4    120   psnr           44               0.092170          True           3.0           0.0         4.0                    NaN            NaN
+  old4    120   psnr mean+/-sd(3)               0.445588           NaN           NaN           NaN         NaN               0.370409            3/3
+  old4    120   ssim           42               0.006037          True           4.0           0.0         4.0                    NaN            NaN
+  old4    120   ssim           43               0.001821          True           3.0           0.0         4.0                    NaN            NaN
+  old4    120   ssim           44              -0.002406         False           0.0           0.0         4.0                    NaN            NaN
+  old4    120   ssim mean+/-sd(3)               0.001817           NaN           NaN           NaN         NaN               0.004221            2/3
+  old4    120   rmse           42              -0.001521          True           4.0           0.0         4.0                    NaN            NaN
+  old4    120   rmse           43              -0.000765          True           4.0           0.0         4.0                    NaN            NaN
+  old4    120   rmse           44              -0.000272          True           3.0           0.0         4.0                    NaN            NaN
+  old4    120   rmse mean+/-sd(3)              -0.000852           NaN           NaN           NaN         NaN               0.000629            3/3
+ ext40     90   psnr           42               0.614923          True          38.0           0.0        40.0                    NaN            NaN
+ ext40     90   psnr           43              -0.262495         False           9.0           0.0        40.0                    NaN            NaN
+ ext40     90   psnr           44               2.264789          True          40.0           0.0        40.0                    NaN            NaN
+ ext40     90   psnr mean+/-sd(3)               0.872406           NaN           NaN           NaN         NaN               1.283166            2/3
+ ext40     90   ssim           42               0.007980          True          23.0           0.0        40.0                    NaN            NaN
+ ext40     90   ssim           43              -0.010966         False           1.0           0.0        40.0                    NaN            NaN
+ ext40     90   ssim           44               0.025254          True          40.0           0.0        40.0                    NaN            NaN
+ ext40     90   ssim mean+/-sd(3)               0.007423           NaN           NaN           NaN         NaN               0.018116            2/3
+ ext40     90   rmse           42              -0.001468          True          38.0           0.0        40.0                    NaN            NaN
+ ext40     90   rmse           43               0.000643         False           8.0           0.0        40.0                    NaN            NaN
+ ext40     90   rmse           44              -0.006191          True          40.0           0.0        40.0                    NaN            NaN
+ ext40     90   rmse mean+/-sd(3)              -0.002339           NaN           NaN           NaN         NaN               0.003499            2/3
+ ext40    120   psnr           42               0.950566          True          39.0           0.0        40.0                    NaN            NaN
+ ext40    120   psnr           43               0.543266          True          40.0           0.0        40.0                    NaN            NaN
+ ext40    120   psnr           44               0.211047          True          27.0           0.0        40.0                    NaN            NaN
+ ext40    120   psnr mean+/-sd(3)               0.568293           NaN           NaN           NaN         NaN               0.370394            3/3
+ ext40    120   ssim           42               0.006892          True          38.0           0.0        40.0                    NaN            NaN
+ ext40    120   ssim           43               0.001016          True          29.0           0.0        40.0                    NaN            NaN
+ ext40    120   ssim           44              -0.003750         False           2.0           0.0        40.0                    NaN            NaN
+ ext40    120   ssim mean+/-sd(3)               0.001386           NaN           NaN           NaN         NaN               0.005331            2/3
+ ext40    120   rmse           42              -0.001360          True          38.0           0.0        40.0                    NaN            NaN
+ ext40    120   rmse           43              -0.000803          True          39.0           0.0        40.0                    NaN            NaN
+ ext40    120   rmse           44              -0.000345          True          25.0           0.0        40.0                    NaN            NaN
+ ext40    120   rmse mean+/-sd(3)              -0.000836           NaN           NaN           NaN         NaN               0.000509            3/3
+                                      label metric  angle                               comparison  n_patients  delta_mean  delta_sd  boot_ci_lo  boot_ci_hi     W        p_raw wilcoxon_method                     scipy_check  wins  ties  losses                                              provenance  p_holm_over_2_angles
+POST-HOC / EXPLORATORY (not pre-registered)   psnr     90 seed-averaged v2-F - seed-averaged LEARN          40    0.872406  0.298332    0.783016    0.964415   0.0 1.818989e-12           exact scipy exact p=1.81899e-12 MATCH    40     0       0 hpc-uit:348780 (seed 42) + hpc-uit:355925 (seeds 43/44)          3.637979e-12
+POST-HOC / EXPLORATORY (not pre-registered)   psnr    120 seed-averaged v2-F - seed-averaged LEARN          40    0.568293  0.324685    0.470771    0.669108   0.0 1.818989e-12           exact scipy exact p=1.81899e-12 MATCH    40     0       0 hpc-uit:348780 (seed 42) + hpc-uit:355925 (seeds 43/44)          3.637979e-12
+POST-HOC / EXPLORATORY (not pre-registered)   ssim     90 seed-averaged v2-F - seed-averaged LEARN          40    0.007423  0.006496    0.005432    0.009408  55.0 1.036697e-07           exact  scipy exact p=1.0367e-07 MATCH    33     0       7 hpc-uit:348780 (seed 42) + hpc-uit:355925 (seeds 43/44)          2.073393e-07
+POST-HOC / EXPLORATORY (not pre-registered)   ssim    120 seed-averaged v2-F - seed-averaged LEARN          40    0.001386  0.002767    0.000702    0.002360 106.0 1.321784e-05           exact scipy exact p=1.32178e-05 MATCH    31     0       9 hpc-uit:348780 (seed 42) + hpc-uit:355925 (seeds 43/44)          1.321784e-05
+POST-HOC / EXPLORATORY (not pre-registered)   rmse     90 seed-averaged v2-F - seed-averaged LEARN          40   -0.002339  0.001004   -0.002665   -0.002063   0.0 1.818989e-12           exact scipy exact p=1.81899e-12 MATCH    40     0       0 hpc-uit:348780 (seed 42) + hpc-uit:355925 (seeds 43/44)          3.637979e-12
+POST-HOC / EXPLORATORY (not pre-registered)   rmse    120 seed-averaged v2-F - seed-averaged LEARN          40   -0.000836  0.000600   -0.001032   -0.000666   0.0 1.818989e-12           exact scipy exact p=1.81899e-12 MATCH    40     0       0 hpc-uit:348780 (seed 42) + hpc-uit:355925 (seeds 43/44)          3.637979e-12

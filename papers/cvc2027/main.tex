@@ -106,36 +106,75 @@ In the equivalent parallel-beam geometry, the unmeasured fraction of Fourier dir
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.5mm]},
   box/.style={draw, rounded corners=1.5pt, align=center, inner sep=2.5pt, minimum height=7.5mm},
-  lbl/.style={align=center, inner sep=1pt}]
-  % --- row 1: sinogram branch (run once)
-  \node[lbl] (y) {$y$\\$64{\times}512$};
-  \node[box, fill=orange!15, right=3mm of y] (sino) {angular\\Bi-Mamba branch};
-  \node[lbl, right=3mm of sino] (yh) {$\hat y$};
-  \node[box, fill=gray!12, right=3mm of yh] (F) {FBP\\$F$};
+  lbl/.style={align=center, inner sep=1pt},
+  dot/.style={circle, fill, inner sep=0pt, minimum size=1.3mm},
+  train/.style={draw=black!45, line width=0.3pt},
+  traintxt/.style={lbl, text=black!60}]
+  % Fig. 1 redrawn per .lab/20261215-cvc2027-paper/reviews/professor-fig1-review.md (F1-F8).
+  % Data flow checked against baselines/SOLAR_DualMamba/models.py:304-311 (y_hat = y + delta) and 726-775 (forward):
+  % x_0 = x_fbp (FBP of raw y, an input), d = F y_hat computed once (bp_restored), b_k as in Eq. (2), CG warm-started at x_k.
+  % No numbers beyond those already in the text (64x512, 256x256, K=8, 4 CG, 8x8 windows, w_s=0.1).
+  % --- row 1: sinogram branch with residual shortcut, run once
+  \node[lbl] (y) at (0,0) {$y$\\$64{\times}512$};
+  \node[box, fill=orange!15, right=7mm of y] (sino) {angular\\Bi-Mamba branch};
+  \node[circle, draw, inner sep=0pt, minimum size=3.2mm, right=11mm of sino] (plus) {$+$};
+  \node[lbl, right=3mm of plus] (yh) {$\hat y$};
+  \node[box, fill=gray!20, right=4mm of yh] (F) {FBP\\$F$};
   \node[lbl, right=3mm of F] (d) {$d=F\hat y$};
-  \draw[->] (y) -- (sino); \draw[->] (sino) -- (yh); \draw[->] (yh) -- (F); \draw[->] (F) -- (d);
-  % --- row 1 (right): unrolled stages
-  \node[lbl, below=6mm of y] (x0) {$x_0$\\$=x_{\mathrm{FBP}}$};
-  \node[box, fill=blue!10, right=3mm of x0] (s0) {stage\\$0$};
-  \node[box, fill=blue!10, right=3mm of s0] (s1) {stage\\$1$};
-  \node[lbl, right=2mm of s1] (dots) {$\cdots$};
-  \node[box, fill=blue!10, right=2mm of dots] (s7) {stage\\$K{-}1$};
-  \node[lbl, right=3mm of s7] (xK) {$x_K$\\$256{\times}256$};
+  \coordinate (sk) at ($(y.east)!0.5!(sino.west)$);
+  \draw[->] (y) -- (sino);
+  \node[dot] at (sk) {};
+  \draw[->] (sk) |- ($(sino.north)+(0,2.5mm)$) -| (plus.north);
+  \draw[->] (sino) -- node[above]{$\Delta_\phi(y)$} (plus);
+  \draw[->] (plus) -- (yh); \draw[->] (yh) -- (F); \draw[->] (F) -- (d);
+  % --- training-only sinogram loss (grey)
+  \node[traintxt, anchor=west, align=left] (Ls) at ($(F.west|-sino.north)+(0,7mm)$) {$w_s\,\mathcal{L}_{\mathrm{sino}}$, $w_s=0.1$: relative\\error of $\hat y$ vs.\ $y^\star=A\xgt$};
+  \draw[->, train] (yh.north) |- (Ls.west);
+  % --- row 2: unrolled stages
+  \node[lbl] (x0) at (0,-1.75) {$x_0$};
+  \draw[->] (y.south) -- node[left, align=right]{FBP of $y$\\(precomputed)} (x0.north);
+  \node[box, fill=blue!10, right=5mm of x0] (s0) {stage\\$0$};
+  \node[box, fill=blue!10, line width=0.9pt, right=4mm of s0] (s1) {stage\\$1$};
+  \node[lbl, right=3mm of s1] (dots) {$\cdots$};
+  \node[box, fill=blue!10, right=3mm of dots] (s7) {stage\\$K{-}1$};
+  \node[lbl, right=4mm of s7] (xK) {$x_K$\\$256{\times}256$};
   \draw[->] (x0) -- (s0); \draw[->] (s0) -- (s1); \draw[->] (s1) -- (dots); \draw[->] (dots) -- (s7); \draw[->] (s7) -- (xK);
-  \draw[->, dashed] (d.south) |- ($(s0.north)+(0,2.5mm)$) -- (s0.north);
-  \draw[->, dashed] ($(s1.north)+(0,2.5mm)$) -- (s1.north);
-  \draw[->, dashed] ($(s7.north)+(0,2.5mm)$) -- (s7.north);
-  % --- stage detail, to the right
-  \node[lbl, right=10mm of d, yshift=-1mm] (xk) {$x_k$};
-  \node[box, fill=green!12, right=3mm of xk] (R) {prior $R_{\theta_k}$\\Swin $\|$ CNN};
-  \node[box, below=4mm of R] (b) {$b_k=\lambda_k d+\mu_k x_k$\\$-\,R_{\theta_k}(x_k)$};
-  \node[box, fill=red!10, below=4mm of b] (cg) {4 CG steps on\\$(\lambda_k FA+\mu_k I)\,x=b_k$};
-  \node[lbl, left=3mm of cg] (xk1) {$x_{k+1}$};
-  \draw[->] (xk) -- (R); \draw[->] (R) -- (b); \draw[->] (b) -- (cg); \draw[->] (cg) -- (xk1);
-  \draw[->] (xk.south) |- node[pos=0.25, left, font=\tiny, align=right]{warm\\start} ($(cg.west)+(0,2mm)$);
+  \draw[->, dashed] (d.south) |- ($(s0.north)+(0,3mm)$) -- (s0.north);
+  \draw[->, dashed] ($(s1.north)+(0,3mm)$) -- (s1.north);
+  \draw[->, dashed] ($(s7.north)+(0,3mm)$) -- (s7.north);
+  % --- training-only image loss (grey)
+  \node[traintxt, right=7mm of xK, align=left] (Li) {$\mathcal{L}_{\mathrm{img}}$: MSE of\\$x_K$ vs.\ $\xgt$};
+  \draw[->, train] (xK) -- (Li);
+  % --- stage detail (zoom of one stage)
+  \node[lbl] (xk) at (-1.45,-4.35) {$x_k$};
+  \coordinate (br) at ($(xk.east)+(3mm,0)$);
+  \node[box, fill=green!15, right=4mm of br] (R) {prior $R_{\theta_k}$ (untied)\\local CNN $\|$ $8{\times}8$\\window attn $\to$ fusion};
+  \node[box, right=5mm of R] (b) {$b_k=\lambda_k d+\mu_k x_k$\\$-\,R_{\theta_k}(x_k)$};
+  \node[box, right=5mm of b] (cg) {4 CG steps on\\$(\lambda_k FA+\mu_k I)\,x=b_k$};
+  \node[lbl, right=4mm of cg] (xk1) {$x_{k+1}$};
+  \draw (xk) -- (br); \node[dot] at (br) {};
+  \draw[->] (br) -- (R); \draw[->] (R) -- (b); \draw[->] (b) -- (cg); \draw[->] (cg) -- (xk1);
+  % warm start: enters CG from the top-left; x_{k+1} leaves on the right
+  \draw[->] (br) |- node[pos=0.75, above]{init $x_k$ (warm start)} ($(cg.north west)+(4mm,4.5mm)$) -- ($(cg.north west)+(4mm,0)$);
+  % mu_k x_k and lambda_k d inputs to b_k, from below
+  \draw[->] (br) |- ($(b.south)+(-5mm,-5mm)$) -- node[pos=0.5, right]{$\mu_k$} ($(b.south)+(-5mm,0)$);
+  \node[lbl] (dd) at ($(b.south)+(6mm,-6mm)$) {$d$};
+  \draw[->] (dd.north) -- node[pos=0.45, right]{$\lambda_k$} ($(b.south)+(6mm,0)$);
+  \coordinate (wstop) at ($(cg.north west)+(4mm,7.5mm)$);
   \begin{scope}[on background layer]
-    \node[draw, dashed, rounded corners=2pt, inner sep=2mm, fit=(xk)(R)(b)(cg)(xk1), label={[font=\scriptsize]above:{stage $k$}}] (det) {};
+    \node[draw, dashed, rounded corners=2pt, inner xsep=2mm, inner ysep=1.5mm, fit=(xk)(R)(b)(cg)(xk1)(dd)(wstop)] (det) {};
   \end{scope}
+  \node[lbl, anchor=north east] at ($(det.north east)+(-1.5mm,-1mm)$) {stage $k$};
+  % zoom marks: stage 1 is drawn in detail below
+  \draw[densely dotted] (s1.south west) -- (det.north west);
+  \draw[densely dotted] (s1.south east) -- (det.north east);
+  % --- legend
+  \node[draw, fill=orange!15, minimum size=2mm, inner sep=0pt, anchor=west] (lg1) at ($(det.south west)+(0,-3.5mm)$) {};
+  \node[draw, fill=green!15, minimum size=2mm, inner sep=0pt, right=0.6mm of lg1] (lg2) {};
+  \node[lbl, right=1mm of lg2] (lt1) {learned: Bi-Mamba branch, $R_{\theta_k}$, $\lambda_k$, $\mu_k$};
+  \node[draw, fill=gray!20, minimum size=2mm, inner sep=0pt, right=4mm of lt1] (lg3) {};
+  \node[lbl, right=1mm of lg3] (lt2) {fixed, no parameters: $A$, $F$};
+  \draw[->, train] ($(lt2.east)+(4mm,0)$) -- ++(5mm,0) node[traintxt, right=1mm] {training only};
 \end{tikzpicture}}
 \caption{SOLAR with $K=8$ untied stages: one pass of the sinogram branch, then per stage a prior step and a ramp-weighted least-squares data step solved by CG}
 \label{fig:arch}

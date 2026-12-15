@@ -1,0 +1,7 @@
+model,mean_ms,std_ms,fps,peak_vram_mb,warmup_runs,test_runs,input_size,views,hardware_profile
+fbp,2.053,0.022,487.08,0.62,20,100,256,64,HPC-UIT MIG Slice (gpu:2g.35gb:1)
+dudotrans,11.307,0.127,88.44,141.77,20,100,256,64,HPC-UIT MIG Slice (gpu:2g.35gb:1)
+learn,56.766,16.770,17.62,52.46,20,100,256,64,HPC-UIT MIG Slice (gpu:2g.35gb:1)
+regformer,112.230,1.894,8.91,274.27,20,100,256,64,HPC-UIT MIG Slice (gpu:2g.35gb:1)
+solar_v1,194.276,15.853,5.15,270.47,20,100,256,64,HPC-UIT MIG Slice (gpu:2g.35gb:1)
+solar_v2f,177.241,12.806,5.64,273.07,20,100,256,64,HPC-UIT MIG Slice (gpu:2g.35gb:1)

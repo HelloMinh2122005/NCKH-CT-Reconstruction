@@ -1,0 +1,498 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% CVC 2027 (SAI Computer Vision Conference), Round 2 submission. Springer LNNS template (svproc).
+% Double-blind: the default build has no author names, affiliations, acknowledgements, funding,
+% cluster names or repository links. Author names appear only when \CAMERAREADY is defined
+% (see the author block below); never upload that build for review.
+%
+% Provenance: every number below comes from the gated thesis tables (kltn/ch3-ch5) or from
+% .lab/20261215-cvc2027-paper/experiments/ (multiseed_b4.py, make_figures.py). Job tags are
+% given in LaTeX comments next to each number; see also ../../../../.lab/20261215-cvc2027-paper/provenance.md.
+% Training, test scoring and latency: NVIDIA H200 MIG 2g.35gb slice, FP32; validation re-scoring
+% for configuration selection (hpc-uit:261450): MIG 1g.18gb slice.
+%
+% Build (from this folder):
+%   TEXINPUTS=../../../../.lab/20261215-cvc2027-paper/template//: \
+%   pdflatex -output-directory=../../../../.lab/20261215-cvc2027-paper/build main.tex   (run twice)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass{svproc}
+
+\usepackage{url}
+\def\UrlFont{\rmfamily}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc,backgrounds}
+\graphicspath{{../../../../.lab/20261215-cvc2027-paper/figures/}}
+
+\newcommand{\xgt}{x_{\mathrm{gt}}}
+\newcommand{\xfbp}{x_{\mathrm{FBP}}}
+
+\raggedbottom
+\setlength{\emergencystretch}{1.5em}
+\begin{document}
+\mainmatter
+
+\title{Conjugate-Gradient Data Steps and Untied Swin--CNN Priors for Limited-Angle CT: An Unrolled Network Evaluated on 40 Held-Out Patients and Three Training Seeds}
+\titlerunning{CG Data Steps for Limited-Angle CT}
+
+% Author block. Default build = anonymous (CVC review is double-blind: submit this one).
+% Named build (camera-ready, or to show the advisor):
+%   pdflatex -jobname=main-named "\def\CAMERAREADY{}\input{main.tex}"
+\ifdefined\CAMERAREADY
+\author{Dinh-Minh Phan\inst{1} \and
+Doanh C. Bui\inst{1} \and
+Khang Nguyen\inst{1}}
+\authorrunning{D.-M. Phan et al.}
+\institute{University of Information Technology, VNU-HCM, Ho Chi Minh City, Vietnam\\
+\email{23520949@gm.uit.edu.vn, doanhbc@gm.uit.edu.vn, khangnttm@gm.uit.edu.vn}}
+\else
+\author{Anonymous Authors}
+\authorrunning{Anonymous Authors}
+\institute{Anonymous Institution}
+\fi
+
+\maketitle
+
+\begin{abstract}
+Limited-angle computed tomography leaves a wedge of Fourier space unmeasured, so reconstruction must combine a learned prior with data consistency. We study SOLAR, an unrolled network in which each of eight stages applies an untied Swin--convolutional prior followed by a data step that solves a ramp-weighted normal equation with four damped conjugate-gradient iterations; a bidirectional state-space branch scanning along angles corrects the sinogram beforehand. On noise-free fan-beam simulations with 64 views over 90-degree and 120-degree arcs from a public abdominal dataset, we compare against filtered back-projection, DuDoTrans, LEARN and RegFormer trained with the same data and epoch budget. The configuration was chosen on validation data by a rule fixed before training, but the design was proposed after scoring a four-patient test set, on which the primary-seed model has the highest peak signal-to-noise ratio for every patient at both arcs. On 40 further patients, fixed before any model was evaluated on them, this model leads LEARN and RegFormer in peak signal-to-noise ratio in all four planned comparisons, by 0.61 to 1.23 decibels, on 38 to 40 of the 40 patients (Holm-corrected Wilcoxon tests). Structural similarity is mixed, differing in sign between scanner vendors and between training seeds. Across three training seeds, the mean lead on these 40 patients holds for every seed at 120 degrees and for two of three at 90 degrees. Component ablations were run only on an earlier variant. It needs about three times the operator calls of these baselines and is slower at inference.
+\keywords{Limited-angle computed tomography; Deep unrolling; Conjugate gradient; Swin Transformer; State-space models; Medical image reconstruction}
+\end{abstract}
+
+%% =====================================================================================
+\section{Introduction}
+
+In limited-angle computed tomography (LA-CT) the X-ray source covers an arc shorter than the $180^\circ$ plus fan angle needed for a complete scan, as happens in C-arm, dental and some intra-operative systems. By the Fourier slice theorem~\cite{kak2001principles,natterer2001mathematics}, an arc of width $|\Theta|$ measures, in the equivalent parallel-beam geometry, a double wedge covering $2|\Theta|$ of the $360^\circ$ of directions in the frequency plane. A $90^\circ$ arc therefore leaves $180^\circ/360^\circ$, i.e.\ half of the directions, unmeasured, and a $120^\circ$ arc leaves one third. Edges whose normals fall in the missing wedge are not visible in the data~\cite{quinto1993singularities,frikel2013characterization}, which produces the streaks and intensity drift of filtered back-projection (FBP) and limits iterative methods with hand-crafted priors~\cite{andersen1984sart,sidky2008image}.
+
+Learned methods address this with image-domain post-processing~\cite{jin2017fbpconvnet,gu2017wavelet}, learned projection-domain weights~\cite{wurfl2018dlct}, sinogram completion~\cite{anirudh2018lose}, hybrid analytical--learned schemes~\cite{bubba2019invisible}, diffusion models with data consistency~\cite{liu2023dolce}, and unrolled networks that alternate a learned prior with a data-consistency step~\cite{monga2021unrolling,adler2017iterative,adler2018learned,chen2018learn,hu2022dior}. Robustness is a known concern in this setting~\cite{huang2018robustness}. Many unrolled CT networks use one explicit gradient step on the data term per stage~\cite{chen2018learn,xia2022regformer}, so each stage takes a single step toward data consistency.
+
+This paper studies SOLAR, an unrolled dual-domain network in which every stage replaces this single step by an approximate solve of the data sub-problem: a ramp-weighted least-squares proximal step computed with four conjugate-gradient (CG) iterations~\cite{hestenes1952cg}, preceded by an untied Swin--CNN prior. We also put weight on how the comparison is made. A single test patient is too little to support conclusions, so the model is tested on a frozen four-patient test set and then on 40 further patients that were fixed before evaluation, with patient-level paired tests, and is retrained with three seeds together with the two strongest baselines. The contributions are:
+\begin{enumerate}
+\item An unrolled LA-CT network whose stages are forward--backward steps: an untied Swin--CNN prior step followed by a ramp-weighted least-squares proximal data step, solved by four damped CG iterations with a curvature guard, plus an angular bidirectional state-space (Mamba~\cite{gu2023mamba}) sinogram branch trained toward an operator-consistent target; this branch contributed little in an ablation of the earlier version and has not been ablated in the final model (Sect.~\ref{sec:method}).
+\item A comparison protocol with a frozen patient-level split, validation-only configuration selection followed by a single test run, a second test cohort of 40 patients with Holm-corrected Wilcoxon tests, and three training seeds for the model and the two strongest baselines (Sect.~\ref{sec:setup}).
+\item A report of where the model does not lead: a vendor-dependent structural similarity (SSIM) trade-off against LEARN at $90^\circ$, no SSIM advantage over RegFormer at $120^\circ$, seed dependence of the $90^\circ$ PSNR margin and of the SSIM differences, and a higher computational cost (Sect.~\ref{sec:results}).
+\end{enumerate}
+
+%% =====================================================================================
+\section{Related Work}
+
+\subsubsection{Learned limited-angle reconstruction.}
+Image-domain networks such as FBPConvNet~\cite{jin2017fbpconvnet} and wavelet-domain residual learning~\cite{gu2017wavelet} remove artefacts from an initial reconstruction but do not enforce consistency with the measured data. Projection-domain approaches learn weights for FBP~\cite{wurfl2018dlct} or complete missing views~\cite{anirudh2018lose}; the hybrid scheme of Bubba et al.~\cite{bubba2019invisible} learns only the invisible coefficients of a shearlet decomposition. DIOR~\cite{hu2022dior} combines iterative optimisation with residual learning, and DOLCE~\cite{liu2023dolce} conditions a diffusion model on the limited-angle data. Huang et al.~\cite{huang2018robustness} showed that learned LA-CT reconstructions can be sensitive to perturbations, which is one motivation for keeping an explicit data term (robustness is not tested in this paper). A review is given by Wang et al.~\cite{wang2020deeplearning}.
+
+\subsubsection{Unrolled and dual-domain networks.}
+Algorithm unrolling~\cite{monga2021unrolling} turns a fixed number of iterations into network stages. LEARN~\cite{chen2018learn} unrolls a gradient scheme with convolutional experts, learned gradient schemes and Learned Primal-Dual~\cite{adler2017iterative,adler2018learned} learn the update itself, and MoDL~\cite{aggarwal2019modl} alternates a CNN denoiser with a CG data-consistency block. Null-space learning~\cite{schwab2019nullspace} restricts the network to the unmeasured component. RegFormer~\cite{xia2022regformer,xia2024regformer} uses a local--non-local Swin--CNN regulariser inside a LEARN-like scheme. Dual-domain networks restore the sinogram and the image, either in a single forward pass (DuDoNet~\cite{lin2019dudonet}, DuDoTrans~\cite{wang2022dudotrans}) or alternately at every stage~\cite{adler2018learned}.
+
+\subsubsection{Attention and state-space models.}
+Windowed self-attention~\cite{liu2021swin} and selective state-space models~\cite{gu2023mamba}, including bidirectional visual variants~\cite{zhu2024visionmamba}, have been used for image restoration~\cite{guo2024mambair} and for medical image reconstruction~\cite{huang2024mambamir}. Our sinogram branch applies a bidirectional selective scan along the angle axis of the measured sinogram, independently for each detector channel.
+
+%% =====================================================================================
+\section{Problem Formulation}\label{sec:problem}
+
+The unknown image $x\in\mathbb{R}^{256\times256}$ covers $[-200,200]^2$\,mm (1.5625\,mm pixels). The measurement is $y=Ax\in\mathbb{R}^{64\times512}$, where $A$ is a fan-beam discrete Radon transform with 64 equally spaced views over the arc $\Theta$ and 512 detector bins, implemented with ODL~\cite{adler2017odl} and ASTRA~\cite{vanaarle2016astra}. We consider $\Theta=[-45^\circ,45^\circ]$ (LA-$90^\circ$) and $\Theta=[-60^\circ,60^\circ]$ (LA-$120^\circ$); both use 64 views, so what is missing is angular coverage, not view count. The filtered back-projection used throughout is
+\begin{equation}
+F=\sqrt{2}\,A^{*}G,
+\end{equation}
+with $A^{*}$ the adjoint of $A$ and $G$ a Ram-Lak ramp filter along the detector axis with cut-off $0.9\,\xi_{\max}$. Because of $G$, $F$ is \emph{not} the adjoint of $A$; all unrolled methods in this paper (LEARN, RegFormer, SOLAR) use $F$ in this role.
+
+In the equivalent parallel-beam geometry, the unmeasured fraction of Fourier directions is $(180^\circ-|\Theta|)/180^\circ$: 50\,\% for LA-$90^\circ$ and about 33.3\,\% for LA-$120^\circ$. For fan-beam data these fractions are nominal, since the angular coverage varies with pixel position. An image $n$ whose spectrum lies in the missing wedge has (nearly) zero projections on the measured arc, so $x$ and $x+n$ fit the data equally well. In discrete form $A$ maps $65{,}536$ unknowns to $32{,}768$ measurements, so $\dim\mathcal{N}(A)\geq 32{,}768$. The content of the missing wedge must therefore come from the learned prior; the data step can only correct the measured part.
+
+%% =====================================================================================
+\section{Method}\label{sec:method}
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.5mm]},
+  box/.style={draw, rounded corners=1.5pt, align=center, inner sep=2.5pt, minimum height=7.5mm},
+  lbl/.style={align=center, inner sep=1pt}]
+  % --- row 1: sinogram branch (run once)
+  \node[lbl] (y) {$y$\\$64{\times}512$};
+  \node[box, fill=orange!15, right=3mm of y] (sino) {angular\\Bi-Mamba branch};
+  \node[lbl, right=3mm of sino] (yh) {$\hat y$};
+  \node[box, fill=gray!12, right=3mm of yh] (F) {FBP\\$F$};
+  \node[lbl, right=3mm of F] (d) {$d=F\hat y$};
+  \draw[->] (y) -- (sino); \draw[->] (sino) -- (yh); \draw[->] (yh) -- (F); \draw[->] (F) -- (d);
+  % --- row 1 (right): unrolled stages
+  \node[lbl, below=6mm of y] (x0) {$x_0$\\$=x_{\mathrm{FBP}}$};
+  \node[box, fill=blue!10, right=3mm of x0] (s0) {stage\\$0$};
+  \node[box, fill=blue!10, right=3mm of s0] (s1) {stage\\$1$};
+  \node[lbl, right=2mm of s1] (dots) {$\cdots$};
+  \node[box, fill=blue!10, right=2mm of dots] (s7) {stage\\$K{-}1$};
+  \node[lbl, right=3mm of s7] (xK) {$x_K$\\$256{\times}256$};
+  \draw[->] (x0) -- (s0); \draw[->] (s0) -- (s1); \draw[->] (s1) -- (dots); \draw[->] (dots) -- (s7); \draw[->] (s7) -- (xK);
+  \draw[->, dashed] (d.south) |- ($(s0.north)+(0,2.5mm)$) -- (s0.north);
+  \draw[->, dashed] ($(s1.north)+(0,2.5mm)$) -- (s1.north);
+  \draw[->, dashed] ($(s7.north)+(0,2.5mm)$) -- (s7.north);
+  % --- stage detail, to the right
+  \node[lbl, right=10mm of d, yshift=-1mm] (xk) {$x_k$};
+  \node[box, fill=green!12, right=3mm of xk] (R) {prior $R_{\theta_k}$\\Swin $\|$ CNN};
+  \node[box, below=4mm of R] (b) {$b_k=\lambda_k d+\mu_k x_k$\\$-\,R_{\theta_k}(x_k)$};
+  \node[box, fill=red!10, below=4mm of b] (cg) {4 CG steps on\\$(\lambda_k FA+\mu_k I)\,x=b_k$};
+  \node[lbl, left=3mm of cg] (xk1) {$x_{k+1}$};
+  \draw[->] (xk) -- (R); \draw[->] (R) -- (b); \draw[->] (b) -- (cg); \draw[->] (cg) -- (xk1);
+  \draw[->] (xk.south) |- node[pos=0.25, left, font=\tiny, align=right]{warm\\start} ($(cg.west)+(0,2mm)$);
+  \begin{scope}[on background layer]
+    \node[draw, dashed, rounded corners=2pt, inner sep=2mm, fit=(xk)(R)(b)(cg)(xk1), label={[font=\scriptsize]above:{stage $k$}}] (det) {};
+  \end{scope}
+\end{tikzpicture}}
+\caption{SOLAR with $K=8$ untied stages: one pass of the sinogram branch, then per stage a prior step and a ramp-weighted least-squares data step solved by CG}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Overview}
+SOLAR (Fig.~\ref{fig:arch}) has three parts applied in sequence: (i) an angular Bi-Mamba sinogram branch that maps $y$ to $\hat y=y+\Delta_\phi(y)$ once; (ii) a physical initialisation $x_0=\xfbp$, the FBP of $y$, together with $d=F\hat y$, computed once and reused; and (iii) $K=8$ unrolled stages, each with its own prior $R_{\theta_k}$ and learned scalars $\lambda_k,\mu_k$.
+% params 839,881: hpc-uit:241140 (log); 87,781 per prior block, 137,617 sinogram branch, 16 scalars (derived from code)
+The model has 839,881 parameters: 137,617 in the sinogram branch, $8\times87{,}781$ in the untied priors and 16 scalars.
+
+\subsection{Angular Bi-Mamba Sinogram Branch}
+A $3{\times}3$ convolution lifts $y$ to 48 channels. Each of two blocks applies a $1{\times}3$ convolution along the detector axis, GroupNorm and SiLU, then reshapes the features into 512 sequences, one per detector channel, each of length 64 along the view axis. After LayerNorm, a linear map gives a data stream $u$ and a gate $z$ (96 channels each). Forward and backward selective scans~\cite{gu2023mamba} with separate parameters (state size 16) are applied to $u$; their sum is gated by $\mathrm{SiLU}(z)$, projected back to 48 channels and added to the block input. A final $3{\times}3$ convolution gives the residual $\Delta_\phi(y)$. The branch only processes the 64 measured views; it does not extrapolate views outside the arc. It is supervised toward the operator-consistent sinogram $y^\star=A\xgt$: since $y$ is simulated on a $512{\times}512$ grid while $A$ acts on $256{\times}256$, the two differ by a relative error $\|y-A\xgt\|/\|A\xgt\|$ of about 0.0045 at $90^\circ$ and 0.0042 at $120^\circ$, which is what the branch can legitimately correct.
+% 0.00453 / 0.00421: hpc-uit:221520 (32 training slices)
+
+\subsection{Unrolled Stages}
+Stage $k$ forms
+\begin{equation}
+b_k=\lambda_k\,d+\mu_k\,x_k-R_{\theta_k}(x_k),\qquad H_k=\lambda_k\,FA+\mu_k I,
+\label{eq:stage}
+\end{equation}
+and runs four CG iterations on $H_k x=b_k$ starting from $x_k$; the result is $x_{k+1}$. Writing $A^{*}=cA^{\mathsf T}$ for the Euclidean pixel inner product and $W=\sqrt2\,c\,G$, we have $F=A^{\mathsf T}W$, and the exact solution of (\ref{eq:stage}) minimises
+\begin{equation}
+\Phi_k(x)=\frac{\lambda_k}{2}\,\|Ax-\hat y\|_W^2+\frac{\mu_k}{2}\,\Big\|x-\big(x_k-\tfrac{1}{\mu_k}R_{\theta_k}(x_k)\big)\Big\|_2^2 .
+\end{equation}
+Each stage is thus a forward--backward step: an explicit prior step of size $1/\mu_k$, followed by the proximal map of a ramp-weighted least-squares data term, computed approximately by CG. This is a Gauss--Newton step on the quadratic data term only; the prior is not differentiated, so it is not a second-order step on the full objective. In the measured band, where $FA$ has large gain, the solution is pulled toward the data; in the idealised missing wedge $H_k\approx\mu_k I$, so only the prior acts there, similar in spirit to null-space learning~\cite{schwab2019nullspace} and to the CG block of MoDL~\cite{aggarwal2019modl}. The scalars are $\lambda_k=\mathrm{softplus}(\varrho_k)+10^{-4}$ and $\mu_k=\mathrm{softplus}(\nu_k)+10^{-4}$.
+
+The GPU projector and back-projector are not exactly adjoint, so $H_k$ is not exactly symmetric (measured relative asymmetry up to 0.00284 at $90^\circ$), and we make no convergence claim; CG is used as a fixed, differentiable four-step solver.
+% asymmetry 0.00284 (90) / 0.00278 (120): hpc-uit:221520
+To keep every step finite, the curvature in the step length is bounded below, $\kappa_j=\max(p_j^{\mathsf T}H_kp_j,\ \eta\,\mu_k\|p_j\|^2)$ with $\eta=0.5$; for a symmetric positive definite $H_k$ the guard never activates. In the last training epoch of the $90^\circ$ model it activated in 0 of 262,976 checks.
+% hpc-uit:242359 (epoch 29 counters)
+
+Each prior $R_{\theta_k}$ has the local--non-local structure of RegFormer~\cite{xia2022regformer}: a $3{\times}3$ convolution to 48 channels, a local branch of three $3{\times}3$ convolutions with a residual connection, a non-local branch with one windowed self-attention block~\cite{liu2021swin} ($8{\times}8$ windows, 4 heads, no window shift), and a fusion of the two branches back to one channel. The priors are untied: each stage has its own weights. One forward pass calls $A$ 40 times and $F$ 41 times, compared with 14 and 14 for LEARN and RegFormer.
+
+\subsection{Loss and Training}
+The loss is
+\begin{equation}
+\mathcal{L}=\frac{1}{HW}\|x_K-\xgt\|_2^2+w_s\,\frac{\|\hat y-y^\star\|_2^2}{\|y^\star\|_2^2+10^{-8}},\qquad w_s=0.1,
+\end{equation}
+with $y^\star=A\xgt$ computed without gradient. We train with AdamW~\cite{loshchilov2019adamw} (learning rate $10^{-4}$ decayed by one cosine cycle to $10^{-5}$ over 30 epochs, weight decay $10^{-4}$), batch size 1, FP32, no gradient clipping.
+
+\subsubsection{Relation to the earlier version.}
+An earlier version (v1) shared one prior across the 8 stages (225,414 parameters), used a Python loop for the scan, supervised the branch toward $y$ itself with an absolute loss (for which $\Delta_\phi=0$ is optimal), and had no curvature guard. The model studied here changes all of these at once, so the difference between the two versions is not attributed to any single change.
+
+%% =====================================================================================
+\section{Experimental Setup}\label{sec:setup}
+
+\subsubsection{Data.}
+We use the full-dose abdominal images of the \textit{LDCT-and-Projection-data} collection~\cite{moen2021ldct} (slice thickness 5\,mm, slice spacing about 3\,mm according to the DICOM headers). Images are converted to Hounsfield units and min--max normalised per slice to $[0,1]$; this normalised image is $\xgt$. A patient-level split, frozen before training, uses 55 patients for training (8,218 slices), one for validation (L110, 133 slices) and four for testing (L058, L064, L094, L107; 757 slices). A second test cohort, \emph{ext40}, contains all 40 remaining abdominal patients of the collection with a full-dose series (21 GE, 19 Siemens; 5,935 slices). The ext40 patient list and the main items of its statistical plan were fixed in an internal document before any model was evaluated on these patients (this was not a public registration), and no case was excluded. ext40 comes from the same collection and the same two vendors as the training data, so it is a held-out cohort, not an external dataset.
+
+\subsubsection{Simulation and metrics.}
+Fan-beam geometry with source--isocentre distance 600\,mm, isocentre--detector distance 290\,mm and 512 bins over $[-480,480]$\,mm; 64 views per arc; no noise. Sinograms and FBP images are computed on a $512{\times}512$ grid and the images resized to $256{\times}256$. PSNR and SSIM~\cite{wang2004ssim} ($11{\times}11$ Gaussian window) use the per-slice data range $[\min\xgt,\max\xgt]$, and RMSE is computed in normalised intensity. SSIM is computed in float64: an earlier evaluation ran the SSIM convolution in TF32, which biased SSIM downward, and all SSIM values were recomputed on the frozen checkpoints with PSNR and RMSE unchanged. A patient's value is the mean over its slices; tables report the mean $\pm$ sample standard deviation over patients.
+
+\subsubsection{Baselines and training budget.}
+FBP; DuDoTrans~\cite{wang2022dudotrans} (feed-forward dual-domain, 129,554 parameters); LEARN~\cite{chen2018learn} ($K=14$ untied stages of three $5{\times}5$ convolutions, 841,372 parameters); RegFormer~\cite{xia2022regformer,xia2024regformer} ($K=14$, Swin--CNN regulariser without window shift as implemented in the code base, 1,228,948 parameters); and SOLAR v1. All learned models use the same data, the same FBP operator, 30 epochs, batch size 1, seed 42 for the main tables, and the checkpoint with the best validation PSNR. The baselines keep their default configurations (Adam, learning rate $10^{-4}$, cosine annealing with $T_{\max}=5$ epochs, so the rate cycles between $10^{-4}$ and $10^{-5}$) and were not tuned; no hyper-parameter search was done for any method. SOLAR uses AdamW (weight decay $10^{-4}$) with one 30-epoch cosine schedule and was selected among three candidate configurations (below), so optimiser, schedule and design effort differ between SOLAR and the baselines; we did not test how much this matters. DuDoTrans was designed for sparse-view CT and runs here with these defaults, so its results do not indicate its performance under its original protocol. The first LEARN $90^\circ$ run diverged at epoch 9 and, under a rule set beforehand, was replaced by a re-run with the same settings; the re-run is used throughout. Some runs of SOLAR and RegFormer were interrupted (disk-quota failures and, in one case, a stalled job) and resumed from their last checkpoint with optimiser and scheduler state restored. Training, testing and latency measurement ran on one NVIDIA H200 MIG 2g.35gb slice (the validation re-scoring below on a MIG 1g.18gb slice) with PyTorch 2.8.0+cu128, ODL 0.8.3, ASTRA 2.3.0 and mamba-ssm 2.3.1.
+% optimisers: kltn ch4 training-config table (SOLAR v1/v2-F AdamW wd 1e-4, cosine T_max=30; baselines Adam, T_max=5)
+% params: DuDoTrans hpc-uit:98349, LEARN hpc-uit:225093, RegFormer hpc-uit:99107; LEARN 90 divergence hpc-uit:92482, re-run hpc-uit:225093
+
+\subsubsection{Configuration selection.}
+Before training, we fixed a rule to choose among v1, v2-P ($K=14$ untied) and v2-F ($K=8$ untied): the candidate with the highest validation PSNR averaged over both arcs, one configuration for both arcs, and a single test run. v2-F had 34.4881\,dB, v2-P 33.4247\,dB and v1 32.7764\,dB, so v2-F (called SOLAR below) was frozen. The v2 design itself was proposed after v1 and the baselines had been scored on the four test patients, so that test set is not fully independent of the design; ext40 was selected after freezing and was not used for any design or selection step.
+% hpc-uit:261450 (validation re-scoring on L110)
+
+\subsubsection{Statistical protocol.}
+With four test patients the smallest attainable two-sided $p$ of an exact paired test is $0.125$, so test-set comparisons are descriptive (number of patients won, $w/4$). On ext40 the primary end-point is the per-patient $\Delta$PSNR of SOLAR against LEARN and against RegFormer at both arcs (four comparisons), with two-sided exact Wilcoxon signed-rank tests and Holm correction; $\Delta$SSIM and $\Delta$RMSE are secondary, Holm-corrected within each metric. We report 95\,\% patient-level bootstrap intervals ($B=10{,}000$) and $w/40$. The exact null distribution and bootstrap details were chosen when writing the analysis script, after scoring. For the seed study, SOLAR, LEARN and RegFormer were retrained with seeds 43 and 44 under the same protocol; per-seed results are descriptive. Two LEARN $120^\circ$ runs for these seeds first ran 50 instead of 30 epochs by mistake and were replaced by 30-epoch re-runs, as planned before the re-runs; only the 30-epoch runs are reported.
+
+%% =====================================================================================
+\section{Results}\label{sec:results}
+
+\subsection{Frozen Four-Patient Test Set}
+
+\begin{table}[t]
+\caption{Four-patient test set (757 slices), seed 42. Mean $\pm$ SD over patients; RMSE $\times10^{3}$}
+\label{tab:main}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{LA-$90^\circ$} & \multicolumn{3}{c}{LA-$120^\circ$}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Method & PSNR (dB)$\uparrow$ & SSIM$\uparrow$ & RMSE$\downarrow$ & PSNR (dB)$\uparrow$ & SSIM$\uparrow$ & RMSE$\downarrow$\\
+\midrule
+FBP        & $12.27\pm0.16$ & $0.5165\pm0.1164$ & $289.39\pm10.77$ & $13.90\pm0.62$ & $0.5560\pm0.1031$ & $218.88\pm19.23$\\ % hpc-uit:10432 / hpc-uit:42456
+DuDoTrans  & $22.31\pm0.81$ & $0.6962\pm0.0276$ & $89.99\pm8.79$  & $24.89\pm0.80$ & $0.7344\pm0.0301$ & $63.02\pm8.62$\\ % hpc-uit:136448 / hpc-uit:142523
+LEARN      & $31.05\pm2.15$ & $0.9113\pm0.0123$ & $28.32\pm6.97$  & $34.88\pm1.92$ & $0.9469\pm0.0068$ & $18.09\pm3.85$\\ % 90: hpc-uit:262088 (re-run); 120: hpc-uit:142523
+RegFormer  & $30.65\pm1.77$ & $0.8958\pm0.0126$ & $29.51\pm6.06$  & $34.87\pm2.05$ & $0.9506\pm0.0102$ & $18.23\pm3.95$\\ % hpc-uit:136448 / hpc-uit:142523
+SOLAR v1   & $30.31\pm1.80$ & $0.8780\pm0.0109$ & $30.73\pm6.42$  & $33.16\pm1.79$ & $0.9144\pm0.0109$ & $22.29\pm4.34$\\ % hpc-uit:136448 / hpc-uit:142523
+SOLAR      & $31.60\pm2.16$ & $0.9139\pm0.0190$ & $26.72\pm6.46$  & $35.71\pm2.27$ & $0.9529\pm0.0100$ & $16.57\pm3.93$\\ % hpc-uit:262088
+\bottomrule
+\end{tabular}}
+% SSIM column (all rows): float64 re-scoring hpc-uit:276245
+\end{table}
+
+Table~\ref{tab:main} gives the main results. The spread between patients is larger than the gaps between the strongest methods, so we compare per patient. SOLAR has a higher PSNR and a lower RMSE than every other method on 4/4 patients at both arcs. Against the closest baseline, the paired $\Delta$PSNR is $+0.5534\pm0.1540$\,dB (LEARN, $90^\circ$) and $+0.8309\pm0.5029$\,dB (LEARN, $120^\circ$; $+0.8443\pm0.2205$\,dB against RegFormer). SSIM is higher on 4/4 patients in 9 of the 10 comparisons; the exception is LEARN at $90^\circ$, where SOLAR is higher on 2/4 patients ($+0.0027\pm0.0085$), with one near-tie ($+0.0002$) and the mean driven by one patient (L094). With $n=4$ these are descriptive results, not significance claims, and the 4/4 SSIM result against RegFormer at $120^\circ$ is not reproduced on ext40 (Sect.~\ref{sec:ext40}).
+% paired deltas: hpc-uit:262088 vs hpc-uit:262088 (LEARN 90) / hpc-uit:142523 (120); SSIM deltas hpc-uit:276245
+
+\subsection{Forty Held-Out Patients (ext40)}\label{sec:ext40}
+
+\begin{table}[t]
+\caption{ext40 (40 patients, 5,935 slices), seed-42 checkpoints, no retraining. Mean $\pm$ SD over patients; RMSE $\times10^{3}$}
+\label{tab:ext40}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{LA-$90^\circ$} & \multicolumn{3}{c}{LA-$120^\circ$}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Method & PSNR (dB)$\uparrow$ & SSIM$\uparrow$ & RMSE$\downarrow$ & PSNR (dB)$\uparrow$ & SSIM$\uparrow$ & RMSE$\downarrow$\\
+\midrule
+FBP        & $12.09\pm0.34$ & $0.5938\pm0.1015$ & $314.21\pm28.03$ & $13.42\pm0.68$ & $0.6199\pm0.0922$ & $246.21\pm34.52$\\
+DuDoTrans  & $22.46\pm0.87$ & $0.7148\pm0.0226$ & $89.82\pm9.96$  & $25.33\pm0.62$ & $0.7523\pm0.0224$ & $60.52\pm4.80$\\
+LEARN      & $32.99\pm1.78$ & $0.9231\pm0.0147$ & $22.57\pm4.57$  & $36.64\pm1.68$ & $0.9550\pm0.0087$ & $14.69\pm2.76$\\
+RegFormer  & $32.37\pm1.54$ & $0.8953\pm0.0195$ & $24.27\pm4.09$  & $36.88\pm1.84$ & $0.9619\pm0.0122$ & $14.42\pm2.94$\\
+SOLAR v1   & $32.05\pm1.46$ & $0.8820\pm0.0187$ & $25.05\pm4.03$  & $34.51\pm1.27$ & $0.9113\pm0.0192$ & $18.81\pm2.70$\\
+SOLAR      & $33.60\pm1.83$ & $0.9311\pm0.0181$ & $21.11\pm4.19$  & $37.59\pm1.88$ & $0.9619\pm0.0091$ & $13.33\pm2.70$\\
+\bottomrule
+\end{tabular}}
+% all cells: hpc-uit:348780 (SSIM float64)
+\end{table}
+
+\begin{table}[t]
+\caption{ext40 paired differences, SOLAR minus baseline (seed 42, $n=40$). Exact two-sided Wilcoxon, Holm-corrected per metric; CI: patient bootstrap}
+\label{tab:tests}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+ & & \multicolumn{3}{c}{$\Delta$PSNR (dB), primary} & \multicolumn{3}{c}{$\Delta$SSIM, secondary}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Arc & Baseline & mean [95\% CI] & $w/40$ & $p_{\mathrm{Holm}}$ & mean & $w/40$ & $p_{\mathrm{Holm}}$\\
+\midrule
+$90^\circ$  & LEARN     & $+0.6149$ [$+0.5014$, $+0.7357$] & 38 & $1.82{\times}10^{-11}$ & $+0.00798$ & 23 & $1.60{\times}10^{-3}$\\
+$90^\circ$  & RegFormer & $+1.2274$ [$+1.0918$, $+1.3633$] & 40 & $7.28{\times}10^{-12}$ & $+0.03581$ & 40 & $7.28{\times}10^{-12}$\\
+$120^\circ$ & LEARN     & $+0.9506$ [$+0.7987$, $+1.1006$] & 39 & $1.09{\times}10^{-11}$ & $+0.00689$ & 38 & $3.82{\times}10^{-10}$\\
+$120^\circ$ & RegFormer & $+0.7107$ [$+0.6092$, $+0.8121$] & 39 & $1.09{\times}10^{-11}$ & $+0.00004$ & 15 & $6.03{\times}10^{-2}$\\
+\bottomrule
+\end{tabular}
+% all cells: hpc-uit:348780; stats-partA-tests.csv (kltn Tables 5.12-5.13)
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2_ext40_deltas.pdf}
+\caption{Per-patient differences on ext40 (seed 42), coloured by vendor; bars mark the mean}
+\label{fig:ext40}
+\end{figure}
+
+On ext40 (Table~\ref{tab:ext40}), SOLAR has the highest mean PSNR and the lowest mean RMSE of the six methods at both arcs. All four primary comparisons reject the null hypothesis after Holm correction (Table~\ref{tab:tests}), with margins from $+0.6149$\,dB (LEARN, $90^\circ$) to $+1.2274$\,dB (RegFormer, $90^\circ$), bootstrap intervals entirely above zero, and 38 to 40 of 40 patients in favour of SOLAR. RMSE agrees in all four comparisons (38/40 to 40/40 patients, $p_{\mathrm{Holm}}\leq5.09\times10^{-11}$).
+% RMSE: hpc-uit:348780
+
+SSIM is mixed (Fig.~\ref{fig:ext40}). Against RegFormer at $90^\circ$ and LEARN at $120^\circ$ SOLAR is higher on 40/40 and 38/40 patients. Against LEARN at $90^\circ$ the mean difference is positive and significant (95\,\% CI [$+0.00464$, $+0.01123$]), but SOLAR is higher on only 23/40 patients: on all 21 GE patients ($+0.01729\pm0.00179$) and on 2 of 19 Siemens patients ($-0.00231\pm0.00583$). The test rejects because the GE differences are larger, not because most patients favour SOLAR, so the $p$-value and $w/40$ must be read together. Against RegFormer at $120^\circ$ there is no detectable SSIM difference (95\,\% CI [$-0.00089$, $+0.00136$], $p_{\mathrm{Holm}}=0.0603$; RegFormer is higher on 25/40 patients, including all 21 GE patients); this does not establish equivalence. These tests treat each checkpoint as fixed and do not include training variability, which we examine next.
+% vendor split: hpc-uit:348780, stats-partA-vendor.csv (kltn Table 5.14)
+
+\subsection{Three Training Seeds}
+
+\begin{table}[t]
+\caption{$\Delta$PSNR (dB), SOLAR minus baseline, per seed (patients favouring SOLAR in brackets); last column: mean $\pm$ sample SD over seeds}
+\label{tab:seeds}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lllcccc@{}}
+\toprule
+Set & Arc & Baseline & seed 42 & seed 43 & seed 44 & 3 seeds\\
+\midrule
+ext40 & $90^\circ$  & LEARN     & $+0.6149$ (38/40) & $-0.2625$ (9/40)  & $+2.2648$ (40/40) & $+0.8724\pm1.2832$\\
+ext40 & $90^\circ$  & RegFormer & $+1.2274$ (40/40) & $-0.0999$ (16/40) & $+0.3928$ (37/40) & $+0.5068\pm0.6710$\\
+ext40 & $120^\circ$ & LEARN     & $+0.9506$ (39/40) & $+0.8141$ (40/40) & $+1.4523$ (40/40) & $+1.0723\pm0.3361$\\
+ext40 & $120^\circ$ & RegFormer & $+0.7107$ (39/40) & $+0.6243$ (40/40) & $+0.9765$ (40/40) & $+0.7705\pm0.1836$\\
+\midrule
+test  & $90^\circ$  & LEARN     & $+0.5534$ (4/4) & $-0.1303$ (1/4) & $+1.9044$ (4/4) & $+0.7758\pm1.0354$\\
+test  & $90^\circ$  & RegFormer & $+0.9522$ (4/4) & $+0.0946$ (3/4) & $+0.5179$ (4/4) & $+0.5216\pm0.4288$\\
+test  & $120^\circ$ & LEARN     & $+0.8309$ (4/4) & $+0.7028$ (4/4) & $+0.8235$ (4/4) & $+0.7858\pm0.0719$\\
+test  & $120^\circ$ & RegFormer & $+0.8443$ (4/4) & $+0.6385$ (4/4) & $+0.8266$ (4/4) & $+0.7698\pm0.1140$\\
+\bottomrule
+\end{tabular}
+% seed 42: ext40 hpc-uit:348780; test hpc-uit:262088, hpc-uit:136448, hpc-uit:142523
+% seed 43/44 SOLAR and LEARN 90: hpc-uit:355925; LEARN 120 (30-epoch re-runs, train hpc-uit:382534, hpc-uit:383161) and RegFormer 90 s43 (train hpc-uit:383957): hpc-uit:407375
+% RegFormer 90 s44 (train hpc-uit:384727+408902), RegFormer 120 s43/s44 (train hpc-uit:389139+408142, hpc-uit:389215+406312): hpc-uit:409657
+% computed by .lab/20261215-cvc2027-paper/experiments/multiseed_b4.py (17/17 checks against gated thesis values passed)
+\end{table}
+
+Table~\ref{tab:seeds} pairs runs by seed. At $120^\circ$ SOLAR has the higher mean PSNR against both baselines for all three seeds on both sets, with 39/40 or 40/40 ext40 patients in each case. At $90^\circ$ the sign depends on the seed: for seed 43, LEARN is higher on both sets ($-0.2625$\,dB on ext40, SOLAR better on 9/40 patients) and RegFormer is higher on ext40 ($-0.0999$\,dB, 16/40). Seed 44 is the weakest LEARN run, which inflates the $90^\circ$ margin for that seed; likewise, seed 42 is the weakest RegFormer $90^\circ$ run (32.37\,dB on ext40, against 33.24 and 33.21\,dB for seeds 43 and 44), so the seed-42 margin against RegFormer in Table~\ref{tab:tests} ($+1.2274$\,dB) is the largest of the three. Averaged over seeds, the ext40 PSNR is $33.45\pm0.27$\,dB for SOLAR, $32.58\pm1.09$\,dB for LEARN and $32.94\pm0.49$\,dB for RegFormer at $90^\circ$, and $37.66\pm0.11$, $36.59\pm0.24$ and $36.89\pm0.09$\,dB at $120^\circ$. SSIM changes sign across seeds at $90^\circ$: on ext40, SOLAR is lower than LEARN for seed 43 ($-0.0110$, 1/40) and lower than RegFormer for seeds 43 and 44 ($-0.0129$, 0/40; $-0.0026$, 8/40). At $120^\circ$ the ext40 SSIM differences are small ($|\Delta|\leq0.0069$) and change sign in one seed against each baseline (LEARN, seed 43: $-0.0003$, 19/40; RegFormer, seed 44: $-0.0008$, 19/40). We therefore draw no SSIM conclusion beyond the seed-42 analysis. Three seeds suffice only for description; the significant seed-42 margin at $90^\circ$ is a property of that pair of checkpoints, not of every training run.
+% 3-seed means: multiseed-summary.csv; SSIM per seed: multiseed-deltas.csv (same job tags as Table 4)
+
+\subsection{Qualitative Comparison}
+Display slices were chosen by a fixed rule: for each test patient, the slice whose SOLAR $90^\circ$ PSNR is closest to that patient's median. Fig.~\ref{fig:qual} shows two of the four selected slices: L058, where LEARN has the higher PSNR, and L094, where SOLAR is higher. FBP and DuDoTrans show streaks along the arc direction; for the unrolled methods, errors concentrate at high-contrast edges such as bone boundaries and the body outline, and the differences between them are hard to see at this scale.
+% panels re-composed from renders of hpc-uit:265874; per-slice PSNR hpc-uit:265874 / test CSVs, SSIM float64 hpc-uit:276245 (kltn Table 5.10)
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig3_qualitative_90.pdf}
+\caption{LA-$90^\circ$ reconstructions and absolute errors (shared scale 0 to 0.605) for two pre-selected slices; labels give per-slice PSNR / float64 SSIM}
+\label{fig:qual}
+\end{figure}
+
+\subsection{Cost}
+
+\begin{table}[t]
+\caption{Cost per method ($90^\circ$ models). Latency and peak inference VRAM: batch 1, $256{\times}256$, FP32, 20 warm-up and 100 timed passes with CUDA synchronisation}
+\label{tab:cost}
+\centering\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrcccc@{}}
+\toprule
+Method & Params & $A$/$F$ calls & Train min/epoch & Latency (ms) & VRAM (MB)\\
+\midrule
+FBP       & 0         & --         & --    & $2.053\pm0.022$   & 0.62\\
+DuDoTrans & 129,554   & 0/1        & 4.29  & $11.307\pm0.127$  & 141.77\\
+LEARN     & 841,372   & 14/14      & 19.73 & $56.766\pm16.770$ & 52.46\\
+RegFormer & 1,228,948 & 14/14      & 35.78 & $112.230\pm1.894$ & 274.27\\
+SOLAR v1  & 225,414   & $\leq$40/$\leq$41 & 78.67 & $194.276\pm15.853$ & 270.47\\
+SOLAR     & 839,881   & 40/41      & 58.87 & $177.241\pm12.806$ & 273.07\\
+\bottomrule
+\end{tabular}
+% latency/VRAM: hpc-uit:263211 (driver 580.126.20, CUDA 13.0; env pinned PyTorch 2.8.0+cu128)
+% train time: hpc-uit:98349, hpc-uit:225093, hpc-uit:99107, hpc-uit:90890, hpc-uit:225869+242359
+\end{table}
+
+Latency was measured in one job on an NVIDIA H200 MIG 2g.35gb slice (driver 580.126.20, reporting CUDA 13.0; environment pinned to PyTorch 2.8.0+cu128, a version the job log does not print), with 64-view input and gradients disabled; $\pm$ is the SD over the 100 timed passes, and each row is one trained model. SOLAR has the second-highest latency, after its earlier variant v1 (Table~\ref{tab:cost}): $177.241\pm12.806$\,ms per slice against $112.230$\,ms for RegFormer and $56.766$\,ms for LEARN, consistent with its 81 operator calls per pass against 28. Each call goes through ODL's operator wrapper, which copies data between GPU and host; we did not profile how much of the latency this overhead accounts for, so the timings reflect the implementation as well as the algorithm. Training takes about $3.0\times$ the time per epoch of LEARN and $1.6\times$ that of RegFormer at $90^\circ$. The comparison holds the number of epochs fixed, not the compute.
+% ratios derived from Table 5: 58.87/19.73 = 2.98, 58.87/35.78 = 1.65
+
+\subsection{Component Analysis on v1}
+Ablations were run on v1, before v2 existed, and are compared only with v1 on the four test patients, mainly at $90^\circ$. Replacing the CG data step by one LEARN-style gradient step at the same $K$ gave the largest PSNR drop, $-1.7976\pm0.2725$\,dB (0/4 patients), and $-1.5024\pm0.3940$\,dB at $120^\circ$ (0/4); this variant also removes the per-stage step size $1/\mu_k$ and uses 17 instead of up to 81 operator calls, so the drop is not attributable to CG alone. Removing the sinogram branch changed PSNR by $-0.1339\pm0.1753$\,dB (1/4), and replacing its Bi-Mamba blocks by convolutions by $-0.4462\pm0.1391$\,dB (0/4); since the convolutional replacement costs more than removing the branch, this comparison does not isolate the effect of the Mamba scan. Replacing the Swin branch of the prior by a second CNN branch changed PSNR by $-0.1800\pm0.0588$\,dB (0/4). These ablations were not repeated on the final model.
+% hpc-uit:141770 vs hpc-uit:136448 (90); hpc-uit:143289 vs hpc-uit:142523 (120)
+
+%% =====================================================================================
+\section{Discussion and Limitations}
+
+\subsubsection{What the results support.}
+With seed-42 checkpoints, SOLAR has higher PSNR and lower RMSE than LEARN and RegFormer on 4/4 test patients and, with Holm-corrected tests, on 38--40 of 40 held-out patients at both arcs. At $120^\circ$ this PSNR margin is present for all three seeds against both baselines. One hypothesis, which we did not test, is that solving the ramp-weighted data sub-problem with several CG iterations reduces large-amplitude errors, which dominate MSE; the v1 ablation, where a single gradient step instead of the CG data step costs the most PSNR, is consistent with it, but no experiment isolates this mechanism in the final model.
+
+\subsubsection{What they do not support.}
+SOLAR is not better than LEARN at $90^\circ$ independently of the training seed (nor than RegFormer on ext40), and its SSIM advantage does not hold across seeds: at $90^\circ$ the sign changes with the seed against both baselines, and at $120^\circ$ the ext40 differences are small and change sign in one seed against each baseline. In the seed-42 comparisons the sign of the SSIM difference differs between the two vendors, and the direction depends on the baseline. One hypothesis, which we have not tested, is that the full-dose reference images of the two vendors have different noise texture and sharpness, to which SSIM is more sensitive than PSNR in homogeneous tissue. The sinogram branch contributed little in v1, and its contribution in the final model has not been measured.
+
+\subsubsection{Limitations.}
+The study uses noise-free simulations at $256{\times}256$ from one public collection; ext40 shares its source, vendors, geometry and pre-processing, so the results say nothing about real projection data, noise, other scanners or anatomy, and nothing about diagnostic quality. Baselines were not tuned, while SOLAR's design and schedule were iterated by the authors, and the comparison is at equal epochs, not equal compute. We did not compare with other unrolled networks that use CG data blocks, such as MoDL~\cite{aggarwal2019modl}, learned primal--dual networks~\cite{adler2018learned}, DIOR~\cite{hu2022dior} or DOLCE~\cite{liu2023dolce}, so the conclusions are relative to the four methods compared. SOLAR uses about $2.9\times$ the operator calls of LEARN and RegFormer. The four-patient test set informed the v2 design, which ext40 partly addresses. Only three seeds were run, and only for three methods. Several runs were resumed after infrastructure interruptions and are not bit-identical to uninterrupted runs.
+
+%% =====================================================================================
+\section{Conclusion}
+
+An unrolled LA-CT network that combines untied Swin--CNN priors with a ramp-weighted least-squares data step solved by four CG iterations gave higher PSNR and lower RMSE than LEARN and RegFormer on 40 held-out patients for seed-42 checkpoints, and kept a PSNR advantage at $120^\circ$ across three seeds. At $90^\circ$ the margin depends on the training seed, SSIM differences depend on the scanner vendor and the training seed, and the method costs about three times the operator calls of the baselines. Next steps are noisy and measured projection data, ablations on the final model, and comparisons at matched compute.
+
+\subsubsection{Declaration on Generative AI.}
+% Authors: confirm this paragraph matches your use of AI tools before submitting (CVC requires the
+% disclosure; ideas, results and conclusions must be the authors' own responsibility).
+The authors used generative AI tools (Anthropic Claude through Claude Code, and Google Gemini through the Antigravity IDE) as research assistants throughout this work: to search and summarise the literature, to analyse failure modes and propose design changes, to write and review model code, cluster job scripts and analysis and plotting scripts, to check reported numbers and references against the evaluation logs and sources, and to draft and edit the text and figures of this manuscript. Every reported number was measured in the training and evaluation runs described in Sect.~\ref{sec:setup}, or computed from their outputs by the analysis scripts; no number was produced by an AI tool in any other way. The authors directed the work, decided which designs and protocols to adopt, reviewed the generated code and text, and take full responsibility for the content of this paper.
+
+%% =====================================================================================
+\begin{thebibliography}{36}
+
+\bibitem{adler2017odl}
+Adler, J., Kohr, H., \"Oktem, O.: Operator Discretization Library (ODL). Zenodo (2017). \url{https://doi.org/10.5281/zenodo.249479}
+
+\bibitem{adler2017iterative}
+Adler, J., \"Oktem, O.: Solving ill-posed inverse problems using iterative deep neural networks. Inverse Probl. \textbf{33}(12), 124007 (2017). \url{https://doi.org/10.1088/1361-6420/aa9581}
+
+\bibitem{adler2018learned}
+Adler, J., \"Oktem, O.: Learned primal-dual reconstruction. IEEE Trans. Med. Imaging \textbf{37}(6), 1322--1332 (2018). \url{https://doi.org/10.1109/TMI.2018.2799231}
+
+\bibitem{aggarwal2019modl}
+Aggarwal, H.K., Mani, M.P., Jacob, M.: MoDL: model-based deep learning architecture for inverse problems. IEEE Trans. Med. Imaging \textbf{38}(2), 394--405 (2019). \url{https://doi.org/10.1109/TMI.2018.2865356}
+
+\bibitem{andersen1984sart}
+Andersen, A.H., Kak, A.C.: Simultaneous algebraic reconstruction technique (SART): a superior implementation of the ART algorithm. Ultrason. Imaging \textbf{6}(1), 81--94 (1984). \url{https://doi.org/10.1177/016173468400600107}
+
+\bibitem{anirudh2018lose}
+Anirudh, R., Kim, H., Thiagarajan, J.J., Mohan, K.A., Champley, K., Bremer, T.: Lose the views: limited angle CT reconstruction via implicit sinogram completion. In: Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), pp. 6343--6352 (2018). \url{https://doi.org/10.1109/CVPR.2018.00664}
+
+\bibitem{bubba2019invisible}
+Bubba, T.A., Kutyniok, G., Lassas, M., M\"arz, M., Samek, W., Siltanen, S., et al.: Learning the invisible: a hybrid deep learning-shearlet framework for limited angle computed tomography. Inverse Probl. \textbf{35}(6), 064002 (2019). \url{https://doi.org/10.1088/1361-6420/ab10ca}
+
+\bibitem{chen2018learn}
+Chen, H., Zhang, Y., Chen, Y., Zhang, J., Zhang, W., Sun, H., et al.: LEARN: learned experts' assessment-based reconstruction network for sparse-data CT. IEEE Trans. Med. Imaging \textbf{37}(6), 1333--1347 (2018). \url{https://doi.org/10.1109/TMI.2018.2805692}
+
+\bibitem{frikel2013characterization}
+Frikel, J., Quinto, E.T.: Characterization and reduction of artifacts in limited angle tomography. Inverse Probl. \textbf{29}(12), 125007 (2013). \url{https://doi.org/10.1088/0266-5611/29/12/125007}
+
+\bibitem{gu2023mamba}
+Gu, A., Dao, T.: Mamba: linear-time sequence modeling with selective state spaces. arXiv preprint arXiv:2312.00752 (2023)
+
+\bibitem{gu2017wavelet}
+Gu, J., Ye, J.C.: Multi-scale wavelet domain residual learning for limited-angle CT reconstruction. arXiv preprint arXiv:1703.01382 (2017)
+
+\bibitem{guo2024mambair}
+Guo, H., Li, J., Dai, T., Ouyang, Z., Ren, X., Xia, S.-T.: MambaIR: a simple baseline for image restoration with state-space model. In: Computer Vision -- ECCV 2024. LNCS, pp. 222--241. Springer (2024). \url{https://doi.org/10.1007/978-3-031-72649-1_13}
+
+\bibitem{hestenes1952cg}
+Hestenes, M.R., Stiefel, E.: Methods of conjugate gradients for solving linear systems. J. Res. Natl. Bur. Stand. \textbf{49}(6), 409--436 (1952). \url{https://doi.org/10.6028/jres.049.044}
+
+\bibitem{hu2022dior}
+Hu, D., Zhang, Y., Liu, J., Luo, S., Chen, Y.: DIOR: deep iterative optimization-based residual-learning for limited-angle CT reconstruction. IEEE Trans. Med. Imaging \textbf{41}(7), 1778--1790 (2022). \url{https://doi.org/10.1109/TMI.2022.3148110}
+
+\bibitem{huang2024mambamir}
+Huang, J., Yang, L., Wang, F., Nan, Y., Aviles-Rivero, A.I., Sch\"onlieb, C.-B., et al.: MambaMIR: an arbitrary-masked Mamba for joint medical image reconstruction and uncertainty estimation. arXiv preprint arXiv:2402.18451 (2024)
+
+\bibitem{huang2018robustness}
+Huang, Y., W\"urfl, T., Breininger, K., Liu, L., Lauritsch, G., Maier, A.: Some investigations on robustness of deep learning in limited angle tomography. In: Medical Image Computing and Computer Assisted Intervention -- MICCAI 2018. LNCS, vol. 11070, pp. 145--153. Springer (2018). \url{https://doi.org/10.1007/978-3-030-00928-1_17}
+
+\bibitem{jin2017fbpconvnet}
+Jin, K.H., McCann, M.T., Froustey, E., Unser, M.: Deep convolutional neural network for inverse problems in imaging. IEEE Trans. Image Process. \textbf{26}(9), 4509--4522 (2017). \url{https://doi.org/10.1109/TIP.2017.2713099}
+
+\bibitem{kak2001principles}
+Kak, A.C., Slaney, M.: Principles of Computerized Tomographic Imaging. SIAM, Philadelphia (2001). \url{https://doi.org/10.1137/1.9780898719277}
+
+\bibitem{lin2019dudonet}
+Lin, W.-A., Liao, H., Peng, C., Sun, X., Zhang, J., Luo, J., et al.: DuDoNet: dual domain network for CT metal artifact reduction. In: Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), pp. 10504--10513 (2019). \url{https://doi.org/10.1109/CVPR.2019.01076}
+
+\bibitem{liu2023dolce}
+Liu, J., Anirudh, R., Thiagarajan, J.J., He, S., Mohan, K.A., Kamilov, U.S., et al.: DOLCE: a model-based probabilistic diffusion framework for limited-angle CT reconstruction. In: Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV), pp. 10464--10474 (2023). \url{https://doi.org/10.1109/ICCV51070.2023.00963}
+
+\bibitem{liu2021swin}
+Liu, Z., Lin, Y., Cao, Y., Hu, H., Wei, Y., Zhang, Z., et al.: Swin Transformer: hierarchical vision transformer using shifted windows. In: Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV), pp. 9992--10002 (2021). \url{https://doi.org/10.1109/ICCV48922.2021.00986}
+
+\bibitem{loshchilov2019adamw}
+Loshchilov, I., Hutter, F.: Decoupled weight decay regularization. In: International Conference on Learning Representations (ICLR) (2019)
+
+\bibitem{moen2021ldct}
+Moen, T.R., Chen, B., Holmes, D.R., Duan, X., Yu, Z., Yu, L., et al.: Low-dose CT image and projection dataset. Med. Phys. \textbf{48}(2), 902--911 (2021). \url{https://doi.org/10.1002/mp.14594}
+
+\bibitem{monga2021unrolling}
+Monga, V., Li, Y., Eldar, Y.C.: Algorithm unrolling: interpretable, efficient deep learning for signal and image processing. IEEE Signal Process. Mag. \textbf{38}(2), 18--44 (2021). \url{https://doi.org/10.1109/MSP.2020.3016905}
+
+\bibitem{natterer2001mathematics}
+Natterer, F.: The Mathematics of Computerized Tomography. SIAM, Philadelphia (2001). \url{https://doi.org/10.1137/1.9780898719284}
+
+\bibitem{quinto1993singularities}
+Quinto, E.T.: Singularities of the X-ray transform and limited data tomography in $\mathbb{R}^2$ and $\mathbb{R}^3$. SIAM J. Math. Anal. \textbf{24}(5), 1215--1225 (1993). \url{https://doi.org/10.1137/0524069}
+
+\bibitem{schwab2019nullspace}
+Schwab, J., Antholzer, S., Haltmeier, M.: Deep null space learning for inverse problems: convergence analysis and rates. Inverse Probl. \textbf{35}(2), 025008 (2019). \url{https://doi.org/10.1088/1361-6420/aaf14a}
+
+\bibitem{sidky2008image}
+Sidky, E.Y., Pan, X.: Image reconstruction in circular cone-beam computed tomography by constrained, total-variation minimization. Phys. Med. Biol. \textbf{53}(17), 4777--4807 (2008). \url{https://doi.org/10.1088/0031-9155/53/17/021}
+
+\bibitem{vanaarle2016astra}
+van Aarle, W., Palenstijn, W.J., Cant, J., Janssens, E., Bleichrodt, F., Dabravolski, A., et al.: Fast and flexible X-ray tomography using the ASTRA toolbox. Opt. Express \textbf{24}(22), 25129--25147 (2016). \url{https://doi.org/10.1364/OE.24.025129}
+
+\bibitem{wang2022dudotrans}
+Wang, C., Shang, K., Zhang, H., Li, Q., Zhou, S.K.: DuDoTrans: dual-domain transformer for sparse-view CT reconstruction. In: Machine Learning for Medical Image Reconstruction (MLMIR 2022). LNCS, vol. 13587, pp. 84--94. Springer (2022). \url{https://doi.org/10.1007/978-3-031-17247-2_9}
+
+\bibitem{wang2020deeplearning}
+Wang, G., Ye, J.C., De Man, B.: Deep learning for tomographic image reconstruction. Nat. Mach. Intell. \textbf{2}(12), 737--748 (2020). \url{https://doi.org/10.1038/s42256-020-00273-z}
+
+\bibitem{wang2004ssim}
+Wang, Z., Bovik, A.C., Sheikh, H.R., Simoncelli, E.P.: Image quality assessment: from error visibility to structural similarity. IEEE Trans. Image Process. \textbf{13}(4), 600--612 (2004). \url{https://doi.org/10.1109/TIP.2003.819861}
+
+\bibitem{wurfl2018dlct}
+W\"urfl, T., Hoffmann, M., Christlein, V., Breininger, K., Huang, Y., Unberath, M., et al.: Deep learning computed tomography: learning projection-domain weights from image domain in limited angle problems. IEEE Trans. Med. Imaging \textbf{37}(6), 1454--1463 (2018). \url{https://doi.org/10.1109/TMI.2018.2833499}
+
+\bibitem{xia2024regformer}
+Xia, W., Yang, Z., Lu, Z., Wang, Z., Zhang, Y.: RegFormer: a local--nonlocal regularization-based model for sparse-view CT reconstruction. IEEE Trans. Radiat. Plasma Med. Sci. \textbf{8}(2), 184--194 (2024). \url{https://doi.org/10.1109/TRPMS.2023.3281148}
+
+\bibitem{xia2022regformer}
+Xia, W., Yang, Z., Zhou, Q., Lu, Z., Wang, Z., Zhang, Y.: A transformer-based iterative reconstruction model for sparse-view CT reconstruction. In: Medical Image Computing and Computer Assisted Intervention -- MICCAI 2022. LNCS, vol. 13436, pp. 790--800. Springer (2022). \url{https://doi.org/10.1007/978-3-031-16446-0_75}
+
+\bibitem{zhu2024visionmamba}
+Zhu, L., Liao, B., Zhang, Q., Wang, X., Liu, W., Wang, X.: Vision Mamba: efficient visual representation learning with bidirectional state space model. In: Proceedings of the 41st International Conference on Machine Learning (ICML). PMLR, vol.~235, pp. 62429--62442 (2024)
+
+\end{thebibliography}
+\end{document}

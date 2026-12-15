@@ -1,0 +1,570 @@
+{
+  "task": "T4.5",
+  "git_commit": "d0277d8f94f4ff4b382cf0ab37c66ee42bcc33a2",
+  "job_id": "265874",
+  "method_columns": [
+    "GT",
+    "FBP",
+    "DuDoTrans",
+    "LEARN",
+    "RegFormer",
+    "SOLAR v1",
+    "SOLAR v2-F"
+  ],
+  "selection_criterion": "min |psnr - median_90| for SOLAR_DualMamba_v2F, tie-break min |psnr_120 - median_120|, then smallest slice_idx",
+  "metrics_csv": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/solar_v2_test_per_slice_results.csv",
+  "targets": {
+    "L058": 210,
+    "L064": 31,
+    "L094": 84,
+    "L107": 188
+  },
+  "selection_details": {
+    "L058": {
+      "slice_idx": 210,
+      "num_slices_90": 210,
+      "median_psnr_90": 29.72455,
+      "selected_psnr_90": 29.7364,
+      "median_psnr_120": 33.3142,
+      "selected_psnr_120": 32.3693
+    },
+    "L064": {
+      "slice_idx": 31,
+      "num_slices_90": 209,
+      "median_psnr_90": 31.181,
+      "selected_psnr_90": 31.181,
+      "median_psnr_120": 35.482,
+      "selected_psnr_120": 35.9659
+    },
+    "L094": {
+      "slice_idx": 84,
+      "num_slices_90": 136,
+      "median_psnr_90": 34.674,
+      "selected_psnr_90": 34.5741,
+      "median_psnr_120": 39.604,
+      "selected_psnr_120": 38.9227
+    },
+    "L107": {
+      "slice_idx": 188,
+      "num_slices_90": 202,
+      "median_psnr_90": 31.95015,
+      "selected_psnr_90": 31.967,
+      "median_psnr_120": 35.8089,
+      "selected_psnr_120": 35.5021
+    }
+  },
+  "angles": {
+    "90": {
+      "display_window": [
+        0.0,
+        1.0
+      ],
+      "vmax_err": 0.6045,
+      "grid_png": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/figures_t4/qualitative_90_grid.png",
+      "checkpoints": {
+        "DuDoTrans": {
+          "ckpt_path": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/DuDoTrans_90/DuDoTrans_AAPM_LA_90deg_view64/epoch=28-val_psnr=24.2597.ckpt",
+          "hparams": {
+            "n_iterations": "N/A",
+            "untie_regularizer": "N/A",
+            "scan_impl": "N/A"
+          }
+        },
+        "LEARN": {
+          "ckpt_path": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/LEARN_90_rerun/LEARN_AAPM_LA_90deg_view64/epoch=28-val_psnr=32.5138.ckpt",
+          "hparams": {
+            "n_iterations": 14,
+            "untie_regularizer": "N/A",
+            "scan_impl": "N/A"
+          }
+        },
+        "RegFormer": {
+          "ckpt_path": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/RegFormer_90/RegFormer_AAPM_LA_90deg_view64/epoch=25-val_psnr=32.0065.ckpt",
+          "hparams": {
+            "n_iterations": 14,
+            "untie_regularizer": "N/A",
+            "scan_impl": "N/A"
+          }
+        },
+        "SOLAR v1": {
+          "ckpt_path": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_90/solar_dualmamba_la-epoch=28-val_psnr=32.0122-val_ssim=0.9004.ckpt",
+          "hparams": {
+            "n_iterations": 8,
+            "untie_regularizer": false,
+            "scan_impl": "python"
+          }
+        },
+        "SOLAR v2-F": {
+          "ckpt_path": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_v2F_90/solar_dualmamba_la-epoch=29-val_psnr=32.6964-val_ssim=0.9181.ckpt",
+          "hparams": {
+            "n_iterations": 8,
+            "untie_regularizer": true,
+            "scan_impl": "cuda"
+          }
+        }
+      },
+      "slices": {
+        "L058": {
+          "slice_idx": 210,
+          "slice_path": "/datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256/L058_FD_3_1.CT.00000210.npy",
+          "gt_min": 0.0,
+          "gt_max": 0.9359258413314819,
+          "output_png": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/figures_t4/qualitative_90_L058_slice210.png",
+          "metrics": {
+            "FBP": {
+              "psnr": 11.979971885681152,
+              "ssim": 0.42299485206604004,
+              "rmse": 0.2945045530796051,
+              "mae": 0.250615656375885,
+              "max_err": 1.1057795286178589
+            },
+            "DuDoTrans": {
+              "psnr": 24.029621124267578,
+              "ssim": 0.7354426383972168,
+              "rmse": 0.06763036549091339,
+              "mae": 0.03966778889298439,
+              "max_err": 1.0430036783218384
+            },
+            "LEARN": {
+              "psnr": 30.189767837524414,
+              "ssim": 0.9173266887664795,
+              "rmse": 0.0289827361702919,
+              "mae": 0.012543917633593082,
+              "max_err": 0.35371845960617065
+            },
+            "RegFormer": {
+              "psnr": 29.553722381591797,
+              "ssim": 0.9029871225357056,
+              "rmse": 0.03119969181716442,
+              "mae": 0.014183931052684784,
+              "max_err": 0.37173038721084595
+            },
+            "SOLAR v1": {
+              "psnr": 28.6182804107666,
+              "ssim": 0.8937035799026489,
+              "rmse": 0.034734345972537994,
+              "mae": 0.016579527407884598,
+              "max_err": 0.3835923373699188
+            },
+            "SOLAR v2-F": {
+              "psnr": 29.73636245727539,
+              "ssim": 0.9098668694496155,
+              "rmse": 0.03052295185625553,
+              "mae": 0.013616764917969704,
+              "max_err": 0.37448135018348694
+            }
+          }
+        },
+        "L064": {
+          "slice_idx": 31,
+          "slice_path": "/datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256/L064_FD_3_1.CT.00000031.npy",
+          "gt_min": 0.0005312366993166506,
+          "gt_max": 0.9336684346199036,
+          "output_png": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/figures_t4/qualitative_90_L064_slice31.png",
+          "metrics": {
+            "FBP": {
+              "psnr": 11.649700164794922,
+              "ssim": 0.4645734429359436,
+              "rmse": 0.2994292378425598,
+              "mae": 0.25736427307128906,
+              "max_err": 0.8733379244804382
+            },
+            "DuDoTrans": {
+              "psnr": 22.074718475341797,
+              "ssim": 0.6937160491943359,
+              "rmse": 0.09775471687316895,
+              "mae": 0.05240729823708534,
+              "max_err": 1.003522515296936
+            },
+            "LEARN": {
+              "psnr": 29.681758880615234,
+              "ssim": 0.8935977220535278,
+              "rmse": 0.03061162494122982,
+              "mae": 0.015108784660696983,
+              "max_err": 0.39469215273857117
+            },
+            "RegFormer": {
+              "psnr": 29.528423309326172,
+              "ssim": 0.8871376514434814,
+              "rmse": 0.031171036884188652,
+              "mae": 0.016106579452753067,
+              "max_err": 0.36305052042007446
+            },
+            "SOLAR v1": {
+              "psnr": 30.906227111816406,
+              "ssim": 0.8752286434173584,
+              "rmse": 0.026657946407794952,
+              "mae": 0.016386551782488823,
+              "max_err": 0.2978939414024353
+            },
+            "SOLAR v2-F": {
+              "psnr": 31.181039810180664,
+              "ssim": 0.8961678743362427,
+              "rmse": 0.025802843272686005,
+              "mae": 0.014014777727425098,
+              "max_err": 0.3434346616268158
+            }
+          }
+        },
+        "L094": {
+          "slice_idx": 84,
+          "slice_path": "/datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256/L094_FD_3_1.CT.00000084.npy",
+          "gt_min": 0.0,
+          "gt_max": 0.9760233163833618,
+          "output_png": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/figures_t4/qualitative_90_L094_slice84.png",
+          "metrics": {
+            "FBP": {
+              "psnr": 12.010544776916504,
+              "ssim": 0.6277792453765869,
+              "rmse": 0.3333137631416321,
+              "mae": 0.2743718922138214,
+              "max_err": 1.2592591047286987
+            },
+            "DuDoTrans": {
+              "psnr": 22.575977325439453,
+              "ssim": 0.6985833048820496,
+              "rmse": 0.09183014929294586,
+              "mae": 0.0453549288213253,
+              "max_err": 1.029621958732605
+            },
+            "LEARN": {
+              "psnr": 34.27804946899414,
+              "ssim": 0.8928853273391724,
+              "rmse": 0.01889493688941002,
+              "mae": 0.009954373352229595,
+              "max_err": 0.2405582070350647
+            },
+            "RegFormer": {
+              "psnr": 33.509178161621094,
+              "ssim": 0.8501652479171753,
+              "rmse": 0.021204400807619095,
+              "mae": 0.012617912143468857,
+              "max_err": 0.2821938395500183
+            },
+            "SOLAR v1": {
+              "psnr": 33.0310173034668,
+              "ssim": 0.8376739621162415,
+              "rmse": 0.02186073735356331,
+              "mae": 0.013147544115781784,
+              "max_err": 0.24176013469696045
+            },
+            "SOLAR v2-F": {
+              "psnr": 34.5740966796875,
+              "ssim": 0.9053680300712585,
+              "rmse": 0.01830867864191532,
+              "mae": 0.009742597118020058,
+              "max_err": 0.24326074123382568
+            }
+          }
+        },
+        "L107": {
+          "slice_idx": 188,
+          "slice_path": "/datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256/L107_FD_3_1.CT.00000188.npy",
+          "gt_min": 0.0043755462393164635,
+          "gt_max": 0.9761767983436584,
+          "output_png": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/figures_t4/qualitative_90_L107_slice188.png",
+          "metrics": {
+            "FBP": {
+              "psnr": 12.067452430725098,
+              "ssim": 0.5680788159370422,
+              "rmse": 0.304185688495636,
+              "mae": 0.2561604380607605,
+              "max_err": 1.0758644342422485
+            },
+            "DuDoTrans": {
+              "psnr": 23.109458923339844,
+              "ssim": 0.7438238263130188,
+              "rmse": 0.07318025827407837,
+              "mae": 0.04411718249320984,
+              "max_err": 0.8967275619506836
+            },
+            "LEARN": {
+              "psnr": 32.721588134765625,
+              "ssim": 0.9299300312995911,
+              "rmse": 0.02247041091322899,
+              "mae": 0.012488999404013157,
+              "max_err": 0.23924875259399414
+            },
+            "RegFormer": {
+              "psnr": 31.772789001464844,
+              "ssim": 0.9233516454696655,
+              "rmse": 0.025094518437981606,
+              "mae": 0.012953080236911774,
+              "max_err": 0.315125435590744
+            },
+            "SOLAR v1": {
+              "psnr": 31.379257202148438,
+              "ssim": 0.9140409231185913,
+              "rmse": 0.026235228404402733,
+              "mae": 0.014405451714992523,
+              "max_err": 0.279394268989563
+            },
+            "SOLAR v2-F": {
+              "psnr": 31.966951370239258,
+              "ssim": 0.924736499786377,
+              "rmse": 0.024516059085726738,
+              "mae": 0.012686124071478844,
+              "max_err": 0.29545876383781433
+            }
+          }
+        }
+      }
+    },
+    "120": {
+      "display_window": [
+        0.0,
+        1.0
+      ],
+      "vmax_err": 0.4752,
+      "grid_png": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/figures_t4/qualitative_120_grid.png",
+      "checkpoints": {
+        "DuDoTrans": {
+          "ckpt_path": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/DuDoTrans_120/DuDoTrans_AAPM_LA_120deg_view64/epoch=18-val_psnr=26.6571.ckpt",
+          "hparams": {
+            "n_iterations": "N/A",
+            "untie_regularizer": "N/A",
+            "scan_impl": "N/A"
+          }
+        },
+        "LEARN": {
+          "ckpt_path": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/LEARN_120/LEARN_AAPM_LA_120deg_view64/epoch=27-val_psnr=35.9203.ckpt",
+          "hparams": {
+            "n_iterations": 14,
+            "untie_regularizer": "N/A",
+            "scan_impl": "N/A"
+          }
+        },
+        "RegFormer": {
+          "ckpt_path": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/RegFormer_120/RegFormer_AAPM_LA_120deg_view64/epoch=25-val_psnr=35.6023.ckpt",
+          "hparams": {
+            "n_iterations": 14,
+            "untie_regularizer": "N/A",
+            "scan_impl": "N/A"
+          }
+        },
+        "SOLAR v1": {
+          "ckpt_path": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_120/solar_dualmamba_la-epoch=17-val_psnr=34.5662-val_ssim=0.9299.ckpt",
+          "hparams": {
+            "n_iterations": 8,
+            "untie_regularizer": false,
+            "scan_impl": "python"
+          }
+        },
+        "SOLAR v2-F": {
+          "ckpt_path": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/saved_models_55p/SOLAR_DualMamba_v2F_120/solar_dualmamba_la-epoch=28-val_psnr=36.2798-val_ssim=0.9517.ckpt",
+          "hparams": {
+            "n_iterations": 8,
+            "untie_regularizer": true,
+            "scan_impl": "cuda"
+          }
+        }
+      },
+      "slices": {
+        "L058": {
+          "slice_idx": 210,
+          "slice_path": "/datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256/L058_FD_3_1.CT.00000210.npy",
+          "gt_min": 0.0,
+          "gt_max": 0.9359258413314819,
+          "output_png": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/figures_t4/qualitative_120_L058_slice210.png",
+          "metrics": {
+            "FBP": {
+              "psnr": 14.18460464477539,
+              "ssim": 0.4752224087715149,
+              "rmse": 0.20961891114711761,
+              "mae": 0.17205491662025452,
+              "max_err": 0.8985467553138733
+            },
+            "DuDoTrans": {
+              "psnr": 26.252288818359375,
+              "ssim": 0.7489266991615295,
+              "rmse": 0.04795410484075546,
+              "mae": 0.02892276644706726,
+              "max_err": 0.6892784237861633
+            },
+            "LEARN": {
+              "psnr": 32.37928771972656,
+              "ssim": 0.9419145584106445,
+              "rmse": 0.022506821900606155,
+              "mae": 0.009273746982216835,
+              "max_err": 0.3440861105918884
+            },
+            "RegFormer": {
+              "psnr": 32.41333770751953,
+              "ssim": 0.9473282694816589,
+              "rmse": 0.02241704985499382,
+              "mae": 0.008862661197781563,
+              "max_err": 0.3569119870662689
+            },
+            "SOLAR v1": {
+              "psnr": 31.667278289794922,
+              "ssim": 0.9263335466384888,
+              "rmse": 0.024440966546535492,
+              "mae": 0.011763030663132668,
+              "max_err": 0.3618898391723633
+            },
+            "SOLAR v2-F": {
+              "psnr": 32.369300842285156,
+              "ssim": 0.9485341310501099,
+              "rmse": 0.022533275187015533,
+              "mae": 0.009210036136209965,
+              "max_err": 0.3659036457538605
+            }
+          }
+        },
+        "L064": {
+          "slice_idx": 31,
+          "slice_path": "/datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256/L064_FD_3_1.CT.00000031.npy",
+          "gt_min": 0.0005312366993166506,
+          "gt_max": 0.9336684346199036,
+          "output_png": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/figures_t4/qualitative_120_L064_slice31.png",
+          "metrics": {
+            "FBP": {
+              "psnr": 13.445700645446777,
+              "ssim": 0.48564833402633667,
+              "rmse": 0.22096501290798187,
+              "mae": 0.1923520565032959,
+              "max_err": 0.6835185289382935
+            },
+            "DuDoTrans": {
+              "psnr": 24.611696243286133,
+              "ssim": 0.7311492562294006,
+              "rmse": 0.07716867327690125,
+              "mae": 0.039201777428388596,
+              "max_err": 1.296165108680725
+            },
+            "LEARN": {
+              "psnr": 34.421958923339844,
+              "ssim": 0.9287481904029846,
+              "rmse": 0.01773981936275959,
+              "mae": 0.010015308856964111,
+              "max_err": 0.26008161902427673
+            },
+            "RegFormer": {
+              "psnr": 35.592655181884766,
+              "ssim": 0.932748556137085,
+              "rmse": 0.015500834211707115,
+              "mae": 0.0092200031504035,
+              "max_err": 0.1854916214942932
+            },
+            "SOLAR v1": {
+              "psnr": 34.15525817871094,
+              "ssim": 0.9074373841285706,
+              "rmse": 0.018324164673686028,
+              "mae": 0.011997275054454803,
+              "max_err": 0.20944300293922424
+            },
+            "SOLAR v2-F": {
+              "psnr": 35.965904235839844,
+              "ssim": 0.9364104270935059,
+              "rmse": 0.014853904023766518,
+              "mae": 0.008811824023723602,
+              "max_err": 0.17252762615680695
+            }
+          }
+        },
+        "L094": {
+          "slice_idx": 84,
+          "slice_path": "/datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256/L094_FD_3_1.CT.00000084.npy",
+          "gt_min": 0.0,
+          "gt_max": 0.9760233163833618,
+          "output_png": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/figures_t4/qualitative_120_L094_slice84.png",
+          "metrics": {
+            "FBP": {
+              "psnr": 12.756636619567871,
+              "ssim": 0.6487549543380737,
+              "rmse": 0.274114727973938,
+              "mae": 0.2321767807006836,
+              "max_err": 0.8631866574287415
+            },
+            "DuDoTrans": {
+              "psnr": 25.651660919189453,
+              "ssim": 0.7607970237731934,
+              "rmse": 0.05653540417551994,
+              "mae": 0.027875211089849472,
+              "max_err": 0.8018320798873901
+            },
+            "LEARN": {
+              "psnr": 38.001495361328125,
+              "ssim": 0.9214586019515991,
+              "rmse": 0.012312899343669415,
+              "mae": 0.006837295833975077,
+              "max_err": 0.18492740392684937
+            },
+            "RegFormer": {
+              "psnr": 38.1497802734375,
+              "ssim": 0.9314483404159546,
+              "rmse": 0.012097924947738647,
+              "mae": 0.006708540953695774,
+              "max_err": 0.17964571714401245
+            },
+            "SOLAR v1": {
+              "psnr": 36.06069564819336,
+              "ssim": 0.8631808161735535,
+              "rmse": 0.01544476393610239,
+              "mae": 0.009457817301154137,
+              "max_err": 0.20801371335983276
+            },
+            "SOLAR v2-F": {
+              "psnr": 38.92265701293945,
+              "ssim": 0.9285216927528381,
+              "rmse": 0.011092199012637138,
+              "mae": 0.006286767311394215,
+              "max_err": 0.17645114660263062
+            }
+          }
+        },
+        "L107": {
+          "slice_idx": 188,
+          "slice_path": "/datastore/doanhbc/minhdphan/datasets/aapm/limited_angle/test/gt_size_256/L107_FD_3_1.CT.00000188.npy",
+          "gt_min": 0.0043755462393164635,
+          "gt_max": 0.9761767983436584,
+          "output_png": "/datastore/doanhbc/minhdphan/NCKH-CT-Reconstruction/reports/hpc-uit-55p/figures_t4/qualitative_120_L107_slice188.png",
+          "metrics": {
+            "FBP": {
+              "psnr": 13.982417106628418,
+              "ssim": 0.614918053150177,
+              "rmse": 0.21844923496246338,
+              "mae": 0.17723970115184784,
+              "max_err": 0.8965554237365723
+            },
+            "DuDoTrans": {
+              "psnr": 25.542354583740234,
+              "ssim": 0.7688260674476624,
+              "rmse": 0.053674377501010895,
+              "mae": 0.03345876187086105,
+              "max_err": 0.8746821880340576
+            },
+            "LEARN": {
+              "psnr": 35.17943572998047,
+              "ssim": 0.9529677033424377,
+              "rmse": 0.016933482140302658,
+              "mae": 0.008986309170722961,
+              "max_err": 0.2658044695854187
+            },
+            "RegFormer": {
+              "psnr": 35.2418098449707,
+              "ssim": 0.9538916945457458,
+              "rmse": 0.01680808514356613,
+              "mae": 0.008718057535588741,
+              "max_err": 0.2762686610221863
+            },
+            "SOLAR v1": {
+              "psnr": 33.846309661865234,
+              "ssim": 0.936669111251831,
+              "rmse": 0.019743114709854126,
+              "mae": 0.010829664766788483,
+              "max_err": 0.23456794023513794
+            },
+            "SOLAR v2-F": {
+              "psnr": 35.5020751953125,
+              "ssim": 0.9537197351455688,
+              "rmse": 0.016317008063197136,
+              "mae": 0.008545412681996822,
+              "max_err": 0.267863929271698
+            }
+          }
+        }
+      }
+    }
+  }
+}

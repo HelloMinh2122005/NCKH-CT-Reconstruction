@@ -1,0 +1,39 @@
+# Cấu hình registry stub phục vụ kiểm thử giao diện (T7.1) và AppTest qua biến môi trường DEMO_REGISTRY.
+samples_root: demo/samples
+angles:
+  90:
+    LEARN:
+      class: demo.core.stub.StubModel
+      ckpt: null
+      stub: true
+      sha256: null
+      train_job: "hpc-uit:225093"
+      test_job: null
+      overrides: {}
+    SOLAR_DualMamba:
+      class: demo.core.stub.StubModel
+      ckpt: null
+      stub: true
+      sha256: null
+      train_job: "hpc-uit:242359"
+      test_job: null
+      overrides:
+        scan_impl: python
+  120:
+    LEARN:
+      class: demo.core.stub.StubModel
+      ckpt: null
+      stub: true
+      sha256: null
+      train_job: "hpc-uit:126792"
+      test_job: null
+      overrides: {}
+    SOLAR_DualMamba:
+      class: demo.core.stub.StubModel
+      ckpt: null
+      stub: true
+      sha256: null
+      train_job: "hpc-uit:stub120"
+      test_job: null
+      overrides:
+        scan_impl: python

@@ -1,0 +1,38 @@
+# Môi trường ảo và biến môi trường
+.venv/
+venv/
+env/
+ENV/
+.env
+
+# Tệp biên dịch Python và bộ nhớ đệm kiểm thử
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Dữ liệu AAPM (DUA) và tệp mảng/ảnh y tế (tuyệt đối không đưa lên Git)
+samples/
+*.npy
+*.npz
+*.dcm
+*.DCM
+*.IMA
+*.ima
+
+# Tệp trọng số mô hình (checkpoint / export)
+checkpoints/
+*.ckpt
+*.pt
+*.pth
+*.onnx
+*.engine
+
+# Tệp tạm của hệ điều hành và trình soạn thảo
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*.bak

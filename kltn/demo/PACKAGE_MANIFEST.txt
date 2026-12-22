@@ -1,0 +1,38 @@
+# Danh sách đầy đủ các đường dẫn (tương đối với thư mục gốc NCKH-CT-Reconstruction)
+# dùng cho công cụ demo/tools/make_package.py khi đóng gói đĩa CD LA-CT_Viewer/{SOURCE,SETUP}.
+# Loại trừ: demo/.venv, demo/.git, __pycache__, .pytest_cache, *.pyc.
+
+# --- Mã nguồn, cấu hình, tài liệu và kiểm thử trong demo/ ---
+demo/__init__.py
+demo/app.py
+demo/run_demo.sh
+demo/pytest.ini
+demo/requirements-demo.txt
+demo/README.md
+demo/HUONG_DAN_CHAY.md
+demo/PACKAGE_MANIFEST.txt
+demo/config/models.yaml
+demo/config/models_stub.yaml
+demo/config/reference_metrics.csv
+demo/core
+demo/tools
+demo/tests
+
+# --- Các mô-đun repo cha mà ứng dụng và bộ kiểm thử thực sự import ---
+baselines/eval_utils.py
+baselines/LEARN/models.py
+baselines/SOLAR_DualMamba/__init__.py
+baselines/SOLAR_DualMamba/models.py
+data/split_guards.py
+
+# --- Checkpoint chính thức (make_package.py ánh xạ sang SETUP/checkpoints/) ---
+demo/checkpoints/LEARN_90_rerun/epoch=28-val_psnr=32.5138.ckpt
+demo/checkpoints/LEARN_120/epoch=27-val_psnr=35.9203.ckpt
+demo/checkpoints/SOLAR_DualMamba_v2F_90/solar_dualmamba_la-epoch=29-val_psnr=32.6964-val_ssim=0.9181.ckpt
+demo/checkpoints/SOLAR_DualMamba_v2F_120/solar_dualmamba_la-epoch=28-val_psnr=36.2798-val_ssim=0.9517.ckpt
+
+# --- Dữ liệu 20 lát mẫu x 2 góc + manifest.csv (make_package.py ánh xạ sang SETUP/data/) ---
+demo/samples
+# --- Hai tệp sinogram mẫu cho chế độ Tải .npy (P1-2; nằm trong SETUP/data/upload_examples/) ---
+demo/samples/upload_examples/L058_00000022_90.npy
+demo/samples/upload_examples/L058_00000022_120.npy

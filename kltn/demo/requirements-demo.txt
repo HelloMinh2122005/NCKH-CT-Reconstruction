@@ -1,0 +1,20 @@
+# Danh sách các gói và phiên bản ghim cho môi trường cục bộ demo/.venv (Python 3.12).
+# Lưu ý: cài đặt torch/torchvision từ index cu128, sau đó cài các gói chuẩn + future==1.0.0,
+# và cài astra-toolbox/odl với cờ --no-deps như hướng dẫn trong demo/README.md.
+--extra-index-url https://download.pytorch.org/whl/cu128
+
+torch==2.8.0+cu128
+torchvision==0.23.0+cu128
+pytorch-lightning==2.5.0
+torchmetrics==1.8.2
+numpy==1.26.4
+scipy==1.13.1
+matplotlib==3.9.2
+einops==0.8.0
+future==1.0.0
+streamlit==1.68.0
+pyarrow==19.0.1
+pyyaml==6.0.4
+pytest==8.3.5
+astra-toolbox==2.3.0
+odl==0.8.3

@@ -1,0 +1,40 @@
+# Cấu hình registry mô hình chính thức cho ứng dụng demo LA-CT Viewer.
+# Mọi checkpoint chưa được kéo từ cụm HPC-UIT về demo/checkpoints/ phải giữ giá trị ckpt: null.
+samples_root: demo/samples
+angles:
+  90:
+    LEARN:
+      class: baselines.LEARN.models.LEARN_LA
+      ckpt: demo/checkpoints/LEARN_90_rerun/epoch=28-val_psnr=32.5138.ckpt
+      sha256: 17cba085185937e30ec65f47c3a8aa99d2fef6feeb8aebddd057c44bd995a3a0
+      train_job: "hpc-uit:225093"
+      test_job: "hpc-uit:276245"
+      csv_method: "LEARN_90_rerun"
+      overrides: {}
+    SOLAR_DualMamba:
+      class: baselines.SOLAR_DualMamba.models.SOLAR_DualMamba_LA
+      ckpt: demo/checkpoints/SOLAR_DualMamba_v2F_90/solar_dualmamba_la-epoch=29-val_psnr=32.6964-val_ssim=0.9181.ckpt
+      sha256: 79c5ad5fd79d0f1bfaa8ddc4fbbe6dc5e16982a400a6053dd1e62f220e7b4d02
+      train_job: "hpc-uit:242359"
+      test_job: "hpc-uit:276245"
+      csv_method: "SOLAR_DualMamba_v2F"
+      overrides:
+        scan_impl: python
+  120:
+    LEARN:
+      class: baselines.LEARN.models.LEARN_LA
+      ckpt: demo/checkpoints/LEARN_120/epoch=27-val_psnr=35.9203.ckpt
+      sha256: bcd4415579beaed8d9f6f0cd7f4049a119cd2a5908dddecbda2414d17b6f2952
+      train_job: "hpc-uit:126792"
+      test_job: "hpc-uit:276245"
+      csv_method: "LEARN"
+      overrides: {}
+    SOLAR_DualMamba:
+      class: baselines.SOLAR_DualMamba.models.SOLAR_DualMamba_LA
+      ckpt: demo/checkpoints/SOLAR_DualMamba_v2F_120/solar_dualmamba_la-epoch=28-val_psnr=36.2798-val_ssim=0.9517.ckpt
+      sha256: 078087bc381e63f63ea1b09410326ea9c6a8544aa9c680b61ea1c67d1791c112
+      train_job: "hpc-uit:241140"
+      test_job: "hpc-uit:276245"
+      csv_method: "SOLAR_DualMamba_v2F"
+      overrides:
+        scan_impl: python

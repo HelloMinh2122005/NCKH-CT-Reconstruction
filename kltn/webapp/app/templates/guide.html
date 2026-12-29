@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Hướng dẫn lấy dữ liệu · LA-CT{% endblock %}
+{% block main %}
+<div class="prose">
+<h1>Hướng dẫn lấy dữ liệu</h1>
+<p class="lead">Bạn không cần tải gì cả, app có sẵn 100 lát. <a href="/">Chọn một lát và chạy</a>.</p>
+<p>Nếu muốn thử với dữ liệu tự tìm, có hai cách. App chỉ cần <strong>một</strong> tệp ảnh.</p>
+
+<h2>Cách 1: từ AAPM</h2>
+<ol>
+  <li>Mở <a href="{{ links.box }}" target="_blank" rel="noopener">thư mục ảnh của AAPM trên Box</a>. Đường dẫn trong thư mục là
+    <strong>Patient_Data → Training_Image_Data → 3mm B30</strong>.</li>
+  <li>Tải <strong>full_3mm.zip</strong> (khoảng 680 MB, nên dùng máy tính) rồi giải nén.</li>
+  <li>Vào thư mục một bệnh nhân, ví dụ <code>full_3mm/L067/full_3mm/</code>, chọn một tệp <code>.IMA</code>.</li>
+  <li>Ở trang <a href="/">Chạy thử</a>, mở "Dùng tệp của bạn" và tải tệp đó lên.</li>
+</ol>
+<p class="note">Đừng lấy trong <strong>Training_Projection_Data</strong> hay <strong>Testing_Projection_Data</strong>: đó là dữ liệu chiếu thô.</p>
+
+<h2>Cách 2: từ TCIA</h2>
+<ol>
+  <li>Mở bộ <a href="{{ links.tcia }}" target="_blank" rel="noopener">LDCT-and-Projection-data</a>.</li>
+  <li>Chọn một bệnh nhân bụng (mã bắt đầu bằng <code>L</code>), chuỗi <strong>Full Dose Images</strong>.
+    Không chọn "Full dose projections" hay "Low dose projections".</li>
+  <li>TCIA phát tệp <code>.tcia</code>, cần phần mềm TCIA Data Retriever trên máy tính. Nhẹ hơn là
+    <a href="{{ links.idc }}" target="_blank" rel="noopener">Imaging Data Commons</a> của NCI, nơi lưu cùng bộ dữ liệu.</li>
+  <li>Tải <strong>một</strong> tệp ảnh trong chuỗi đó lên app.</li>
+</ol>
+
+<h2>Vì sao không dùng được dữ liệu chiếu thô?</h2>
+<p>Mô hình nhận sinogram 64×512 mô phỏng từ ảnh CT theo hình học chùm quạt của khóa luận, còn dữ liệu chiếu gốc là quét
+  xoắn ốc với định dạng riêng (DICOM-CT-PD). Vì vậy app nhận ảnh CT, tự mô phỏng sinogram 90° và 120° rồi tái tạo; nhờ có
+  ảnh gốc nên tính được cả PSNR và SSIM.</p>
+
+{% if downloads %}
+<h2>Tệp mẫu để thử tải lên</h2>
+<ul class="links">
+  {% for name in downloads %}<li><a href="/api/samples/files/{{ name }}" download>{{ name }}</a></li>{% endfor %}
+</ul>
+<p class="note">Tệp <code>.npy</code> là sinogram đã mô phỏng sẵn; số cuối tên tệp là góc quét.</p>
+{% endif %}
+</div>
+{% endblock %}

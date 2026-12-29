@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Tái tạo CT góc giới hạn{% endblock %}</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/app.css?v={{ asset_v }}">
+  <script src="/static/app.js?v={{ asset_v }}" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip" href="#main">Tới nội dung chính</a>
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="/"><img src="/static/logo.svg?v={{ asset_v }}" alt="" width="32" height="32">LA-CT</a>
+      {% set here = request.url.path %}
+      <nav aria-label="Trang">
+        <a href="/" {% if here == "/" %}aria-current="page"{% endif %}>Chạy thử</a>
+        <a href="/history" {% if here == "/history" %}aria-current="page"{% endif %}>Lịch sử</a>
+        <a href="/guide" {% if here == "/guide" %}aria-current="page"{% endif %}>Hướng dẫn</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="wrap">
+    {% block main %}{% endblock %}
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <p>Kết quả trên một lát minh họa. Số liệu chính thức: Chương 5 của khóa luận.</p>
+      <p>Không phải công cụ chẩn đoán. Đừng tải lên dữ liệu của bệnh nhân thật.</p>
+      <p>Dữ liệu: McCollough và cộng sự, Low Dose CT Image and Projection Data, TCIA,
+        DOI <a href="https://doi.org/10.7937/9npb-2637" target="_blank" rel="noopener">10.7937/9npb-2637</a>, CC BY 4.0.
+        Ảnh đã được xử lý lại.</p>
+    </div>
+  </footer>
+</body>
+</html>

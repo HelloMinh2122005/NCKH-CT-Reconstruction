@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Lịch sử · LA-CT{% endblock %}
+{% block main %}
+<h1>Lịch sử</h1>
+<p class="note">Lịch sử được lưu theo trình duyệt này, trong {{ retention }} ngày.</p>
+
+{% if items %}
+<ul class="cards" id="history">
+  {% for x in items %}
+  <li class="card" data-id="{{ x.id }}">
+    <a class="card-link" href="{{ x.url }}">
+      {% if x.thumb %}<img src="{{ x.thumb }}" alt="" width="72" height="72" loading="lazy">
+      {% else %}<span class="card-blank" aria-hidden="true"></span>{% endif %}
+      <span class="card-text">
+        <strong class="card-name">{{ x.name }}</strong>
+        <span>{{ x.created_at }} · <span class="state state-{{ x.status }}">{{ x.status_text }}</span></span>
+        {% if x.solar_psnr %}
+        <span>SOLAR v2-F:
+          {% for a, v in x.solar_psnr.items() %}{{ a }}° {{ ("%.2f"|format(v))|replace(".", ",") }} dB{{ ", " if not loop.last }}{% endfor %}
+        </span>
+        {% endif %}
+      </span>
+    </a>
+    <button type="button" class="btn delete" data-id="{{ x.id }}" data-name="{{ x.name }}" aria-label="Xóa {{ x.name }}, {{ x.created_at }}">Xóa</button>
+  </li>
+  {% endfor %}
+</ul>
+{% if pages > 1 %}
+<nav class="pager" aria-label="Phân trang">
+  {% if page > 1 %}<a class="btn" href="/history?page={{ page - 1 }}">← Mới hơn</a>{% endif %}
+  <span>Trang {{ page }}/{{ pages }}</span>
+  {% if page < pages %}<a class="btn" href="/history?page={{ page + 1 }}">Cũ hơn →</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="empty">
+  <p>Chưa có lần chạy nào</p>
+  <p><a class="btn primary" href="/">Chạy thử</a></p>
+</div>
+{% endif %}
+
+<dialog id="confirm" class="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Xóa lần chạy này?</h2>
+  <p id="confirm-name"></p>
+  <p class="note">Ảnh và số liệu sẽ mất, link đã chia sẻ cũng không mở được nữa.</p>
+  <p class="alert" id="confirm-error" role="alert" hidden></p>
+  <div class="actions">
+    <button type="button" class="btn" id="confirm-no">Giữ lại</button>
+    <button type="button" class="btn danger" id="confirm-yes">Xóa</button>
+  </div>
+</dialog>
+{% endblock %}

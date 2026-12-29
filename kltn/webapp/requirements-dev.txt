@@ -1,0 +1,11 @@
+# Kiểm thử và smoke. pytest giữ bản 8: plugin của ODL không tương thích pytest 9.
+pytest==8.3.5
+pytest-xdist==3.9.0
+pytest-playwright==0.10.0
+playwright==1.66.1
+httpx==0.29.0
+httpcore==1.0.9
+certifi==2026.11.20
+execnet==2.1.2
+iniconfig==2.3.1
+pluggy==1.7.0

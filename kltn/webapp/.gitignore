@@ -1,0 +1,19 @@
+# Môi trường và bí mật
+.venv/
+.env
+
+# Dữ liệu chạy: database, ảnh, log, tệp tải lên
+var/
+
+# 100 lát có sẵn (giải nén từ demo-slices-100.zip)
+samples/
+*.npy
+*.dcm
+*.IMA
+*.ckpt
+*.db
+*.zip
+
+__pycache__/
+*.pyc
+.pytest_cache/

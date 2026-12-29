@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block body_class %}has-bar{% endblock %}
+{% block main %}
+<h1>Tái tạo ảnh CT từ góc quét 90° và 120°</h1>
+
+<form id="run-form" data-max-mb="{{ max_mb }}" novalidate>
+  <section aria-labelledby="h-pick">
+    <h2 id="h-pick">Chọn một lát CT</h2>
+    <div class="tools">
+      <label class="field">Bệnh nhân
+        <select id="patient-filter">
+          <option value="">Tất cả ({{ patients|length }})</option>
+          {% for p in patients %}<option>{{ p }}</option>{% endfor %}
+        </select>
+      </label>
+      <button type="button" class="btn" id="random">Chọn ngẫu nhiên</button>
+    </div>
+    <div class="grid" id="grid" role="radiogroup" aria-labelledby="h-pick">
+      {% for x in samples %}
+      <label class="tile" data-patient="{{ x.patient }}">
+        <input type="radio" name="sample_id" value="{{ x.sample_id }}" data-index="{{ x.index }}" data-label="{{ x.label }}">
+        <span class="thumb" data-index="{{ x.index }}" aria-hidden="true"></span>
+        <span class="tile-name">{{ x.label }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <button type="button" class="btn wide only-small" id="show-all">Xem tất cả {{ samples|length }} lát</button>
+    <p class="note">{{ samples|length }} lát bốc ngẫu nhiên từ {{ patients|length }} bệnh nhân mô hình chưa từng học.</p>
+  </section>
+
+  <details class="panel" id="own-file">
+    <summary>Dùng tệp của bạn</summary>
+    <div class="panel-body">
+      <p>Một lát ảnh CT (<code>.dcm</code>, <code>.IMA</code>) hoặc sinogram <code>.npy</code> 64×512, tối đa {{ max_mb }} MB.</p>
+      <div class="file-row">
+        <input type="file" id="file" class="sr-only" aria-describedby="file-name">
+        <label for="file" class="btn">Chọn tệp</label>
+        <span id="file-name" class="file-name">Chưa chọn tệp</span>
+      </div>
+      <fieldset id="angle-box" class="angles" hidden>
+        <legend>Sinogram này quét góc bao nhiêu?</legend>
+        <label class="chip"><input type="radio" name="npy_angle" value="90"><span>90°</span></label>
+        <label class="chip"><input type="radio" name="npy_angle" value="120"><span>120°</span></label>
+      </fieldset>
+
+      <h3>Tự tải dữ liệu từ AAPM</h3>
+      <p><a class="btn" id="box-link" href="{{ links.box }}" target="_blank" rel="noopener">Mở trang tải của AAPM</a></p>
+      <p class="note">Tệp zip lớn, nên dùng máy tính. Chọn <strong>full_3mm.zip</strong>, giải nén rồi tải lên một tệp ảnh.</p>
+      <ul class="links">
+        <li><a href="/guide">Hướng dẫn lấy đúng tệp</a></li>
+        <li><a href="{{ links.aapm }}" target="_blank" rel="noopener">Giới thiệu cuộc thi AAPM</a></li>
+        <li><a href="{{ links.tcia }}" target="_blank" rel="noopener">Trang dữ liệu TCIA</a></li>
+      </ul>
+      {% if downloads %}
+      <h3>Tải tệp mẫu về máy</h3>
+      <p class="note">Để thử luồng tải lên mà không cần tìm dữ liệu.</p>
+      <ul class="links">
+        {% for name in downloads %}<li><a href="/api/samples/files/{{ name }}" download>{{ name }}</a></li>{% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </details>
+
+  <div class="bar">
+    <div class="wrap bar-row">
+      <div class="picked">
+        <span class="thumb mini" id="picked-thumb" aria-hidden="true" hidden></span>
+        <span id="picked" aria-live="polite">Chưa chọn lát nào</span>
+      </div>
+      <button type="submit" class="btn primary" id="run" disabled>Chạy thử</button>
+    </div>
+    <div class="wrap"><p class="alert" id="form-error" role="alert" hidden></p></div>
+  </div>
+</form>
+{% endblock %}

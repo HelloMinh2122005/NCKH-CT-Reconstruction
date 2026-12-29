@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}{{ run.input.name }} · LA-CT{% endblock %}
+{% set methods = [("fbp", "FBP"), ("learn", "LEARN"), ("solar", "SOLAR v2-F")] %}
+
+{# Một ô ảnh: app.js điền ảnh vào khi có. slot là khóa ảnh, group là nhóm để lật qua lại khi phóng to #}
+{% macro shot(slot, group, caption, alt, wide=false) %}
+<figure class="shot-fig">
+  <button type="button" class="shot{{ ' shot-wide' if wide }}" data-slot="{{ slot }}" data-group="{{ group }}"
+          data-caption="{{ caption }}" data-alt="{{ alt }}" aria-label="Phóng to: {{ alt }}" disabled>
+    <span class="wait">Đang chờ</span>
+  </button>
+  <figcaption>{{ caption }}</figcaption>
+</figure>
+{% endmacro %}
+
+{% block main %}
+<div class="run-head">
+  <div>
+    <h1>{{ run.input.name }}</h1>
+    <p class="note">{{ run.created_at }}{% if run.input.kind == "npy" %} · sinogram {{ run.angles[0] }}°{% endif %}</p>
+  </div>
+  <div class="actions">
+    <button type="button" class="btn" id="copy-link">Sao chép link</button>
+    <a class="btn primary" href="/">Chạy mẫu khác</a>
+  </div>
+</div>
+
+<div id="status" class="status" role="status">
+  <p id="status-text"></p>
+  <progress id="progress" max="{{ run.expected }}" value="{{ run.completed }}" aria-label="Số kết quả đã xong"></progress>
+</div>
+<p class="alert" id="run-error" role="alert" hidden></p>
+{% if run.input.split_text %}<p class="split split-{{ run.input.split }}">{{ run.input.split_text }}</p>{% endif %}
+{% if not run.has_reference %}<p class="split">Không có ảnh gốc nên không tính được PSNR, SSIM, RMSE.</p>{% endif %}
+
+{% for angle in run.angles %}
+<section class="angle" aria-labelledby="h-{{ angle }}">
+  <h2 id="h-{{ angle }}">Góc {{ angle }}°</h2>
+
+  <h3>Sinogram</h3>
+  <div class="sinos">
+    {{ shot(angle ~ "_sino_in", angle ~ "-sino", "Đầu vào", "sinogram đầu vào, góc " ~ angle ~ "°", true) }}
+    {{ shot(angle ~ "_sino_solar", angle ~ "-sino", "Sau nhánh phục hồi của SOLAR v2-F", "sinogram sau phục hồi, góc " ~ angle ~ "°", true) }}
+  </div>
+
+  <h3>Ảnh tái tạo</h3>
+  <div class="shots{{ ' shots-3' if not run.has_reference }}">
+    {% if run.has_reference %}{{ shot("gt", angle ~ "-recon", "Ảnh gốc", "ảnh gốc") }}{% endif %}
+    {% for key, label in methods %}
+    {{ shot(angle ~ "_" ~ key, angle ~ "-recon", label, "ảnh tái tạo " ~ label ~ ", góc " ~ angle ~ "°") }}
+    {% endfor %}
+  </div>
+
+  {% if run.has_reference %}
+  <h3>Bản đồ sai số</h3>
+  <div class="shots shots-3">
+    {% for key, label in methods %}
+    {{ shot(angle ~ "_" ~ key ~ "_err", angle ~ "-err", label, "bản đồ sai số " ~ label ~ ", góc " ~ angle ~ "°") }}
+    {% endfor %}
+  </div>
+  <p class="scale"><span>Sai số 0</span><span class="scale-bar" aria-hidden="true"></span><span>lớn nhất</span></p>
+  <p class="note">Ba ảnh dùng chung một thang màu.</p>
+
+  <h3>Độ đo</h3>
+  <table class="metrics">
+    <caption class="sr-only">Độ đo góc {{ angle }}°</caption>
+    <thead><tr><th scope="col">Phương pháp</th><th scope="col">PSNR (dB)</th><th scope="col">SSIM</th>
+      <th scope="col">RMSE</th><th scope="col">Thời gian</th></tr></thead>
+    <tbody>
+      {% for key, label in methods %}
+      <tr data-row="{{ angle }}_{{ key }}"><th scope="row">{{ label }}</th>
+        <td data-metric="psnr" data-label="PSNR (dB)">…</td><td data-metric="ssim" data-label="SSIM">…</td>
+        <td data-metric="rmse" data-label="RMSE">…</td><td data-metric="time" data-label="Thời gian">…</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="note">Ô nền xanh là giá trị tốt nhất của lát này (PSNR, SSIM cao hơn; RMSE thấp hơn).</p>
+  {% else %}
+  <table class="metrics">
+    <caption class="sr-only">Thời gian chạy góc {{ angle }}°</caption>
+    <thead><tr><th scope="col">Phương pháp</th><th scope="col">Thời gian</th></tr></thead>
+    <tbody>
+      {% for key, label in methods %}
+      <tr data-row="{{ angle }}_{{ key }}"><th scope="row">{{ label }}</th><td data-metric="time" data-label="Thời gian">…</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endfor %}
+
+<details class="panel">
+  <summary>Nguồn gốc mô hình</summary>
+  <div class="panel-body">
+    <ul class="models">
+      {% for m in models %}
+      <li><strong>{{ m.method }}, {{ m.angle }}°</strong><br><code>{{ m.checkpoint }}</code><br>Job huấn luyện <code>{{ m.train_job }}</code></li>
+      {% endfor %}
+    </ul>
+    <p class="note">Phiên bản app: <code>{{ run.app_version or "không rõ" }}</code></p>
+  </div>
+</details>
+
+<dialog id="viewer" class="viewer" aria-labelledby="viewer-title">
+  <div class="viewer-top">
+    <p id="viewer-title" aria-live="polite"></p>
+    <button type="button" class="btn dark" id="viewer-zoom" aria-pressed="false">Phóng 3×</button>
+    <button type="button" class="btn dark" id="viewer-close">Đóng</button>
+  </div>
+  <div class="viewer-stage" id="viewer-stage" tabindex="0" aria-label="Ảnh phóng to"><img id="viewer-img" alt=""></div>
+  <div class="viewer-nav">
+    <button type="button" class="btn dark" id="viewer-prev">← Trước</button>
+    <span id="viewer-count"></span>
+    <button type="button" class="btn dark" id="viewer-next">Sau →</button>
+  </div>
+</dialog>
+
+<script type="application/json" id="run-state">{{ run|tojson }}</script>
+{% endblock %}
